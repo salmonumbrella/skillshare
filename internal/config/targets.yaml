@@ -213,6 +213,13 @@ targets:
     # Cursor keeps User Rules in app settings, so there is no global file.
     instructions:
       project: "AGENTS.md"
+  - name: deerflow
+    detect: "~/.deer-flow"
+    skills:
+      project: "skills"
+    # DeerFlow resolves its source from skills.path, DEER_FLOW_SKILLS_PATH,
+    # then <project-root>/skills. There is no built-in global skills path.
+    aliases: [deer-flow]
   - name: deepagents
     skills:
       global: "~/.deepagents/agent/skills"

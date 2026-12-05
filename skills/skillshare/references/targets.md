@@ -68,6 +68,10 @@ Duo must enable experimental global discovery with
 `glab duo cli --enable-global-skills true` or `GITLAB_ENABLE_GLOBAL_SKILLS=true`.
 Both tools also read the default shared `~/.agents/skills` directory.
 
+## CUGA Agent
+
+CUGA discovers one Agent Skills root at a time. Its default project root is `.cuga/skills` and its default global root is `~/.config/cuga/skills`. The `cuga-agent` alias selects this target. CUGA can be configured to use the shared `.agents/skills` or `~/.config/agents/skills` roots instead; set that in CUGA and pin an explicit Skillshare path when it differs from the defaults.
+
 ## Skills Off
 
 For a tool that already reads another target's folder (Pi also reads `~/.agents/skills`

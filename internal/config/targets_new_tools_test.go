@@ -15,6 +15,7 @@ func TestTargets_DeepSeekHarnessAndGitLabDuo(t *testing.T) {
 		globalScans, projectScans []string
 	}{
 		{"claw", "~/.claw/skills", ".claw/skills", []string{"~/.omc/skills", "~/.codex/skills", "~/.claude/skills", "~/.claude/skills/omc-learned"}, []string{".omc/skills", ".agents/skills", ".codex/skills", ".claude/skills"}},
+		{"cuga", "~/.config/cuga/skills", ".cuga/skills", nil, nil},
 		{"deepseek-harness", "~/.dsh/skills", ".dsh/skills", []string{"~/.agents/skills"}, []string{".agents/skills"}},
 		{"gitlab-duo", "~/.gitlab/duo/skills", "skills", []string{"~/.agents/skills"}, nil},
 	} {

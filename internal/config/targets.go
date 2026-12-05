@@ -926,6 +926,13 @@ func targetConfigHome(name, goos string) string {
 				return filepath.Clean(path)
 			}
 		}
+	case "deerflow":
+		// DeerFlow resolves DEER_FLOW_SKILLS_PATH as its skills source root.
+		if home := strings.TrimSpace(os.Getenv("DEER_FLOW_SKILLS_PATH")); home != "" {
+			if path, err := filepath.Abs(expandPath(home)); err == nil {
+				return filepath.Clean(path)
+			}
+		}
 	case "omp":
 		// Match MCP: trim the override and never resolve it against the working directory.
 		if home := strings.TrimSpace(os.Getenv("PI_CODING_AGENT_DIR")); filepath.IsAbs(home) {

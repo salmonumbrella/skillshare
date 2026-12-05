@@ -198,6 +198,11 @@ targets:
       - {global: "~/.agents/skills", project: ".agents/skills"}
       - {global: "~/.claude/skills", project: ".claude/skills"}
       - {project: ".cursor/skills"}
+  - name: cuga
+    skills:
+      global: "~/.config/cuga/skills"
+      project: ".cuga/skills"
+    aliases: [cuga-agent]
   - name: cursor
     skills:
       global: "~/.cursor/skills"

@@ -367,6 +367,10 @@ targets:
       global: "~/.agents/AGENTS.md"
       project: "AGENTS.md"
       same_as: universal
+  - name: jcode
+    skills:
+      global: "~/.jcode/skills"
+      project: ".jcode/skills"
   - name: junie
     skills:
       global: "~/.junie/skills"

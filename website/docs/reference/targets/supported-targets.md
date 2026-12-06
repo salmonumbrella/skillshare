@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 81 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 82 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **81 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **82 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -44,6 +44,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-cursor">Cursor</a>
   <a className="target-badge" href="#target-deepagents">Deep Agents</a>
   <a className="target-badge" href="#target-deepseek-harness">DeepSeek Harness</a>
+  <a className="target-badge" href="#target-deerflow">DeerFlow</a>
   <a className="target-badge" href="#target-devin">Devin</a>
   <a className="target-badge" href="#target-dexto">Dexto</a>
   <a className="target-badge" href="#target-droid">Droid</a>
@@ -136,6 +137,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-cursor"><td>cursor</td><td><code>&#126;/.cursor/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-deepagents"><td>deepagents</td><td><code>&#126;/.deepagents/agent/skills</code></td><td><code>.deepagents/skills</code></td></tr>
 <tr id="target-deepseek-harness"><td>deepseek-harness</td><td><code>&#126;/.dsh/skills</code></td><td><code>.dsh/skills</code></td></tr>
+<tr id="target-deerflow"><td>deerflow</td><td>—</td><td><code>skills</code></td></tr>
 <tr id="target-devin"><td>devin</td><td><code>&#126;/.config/devin/skills</code></td><td><code>.devin/skills</code></td></tr>
 <tr id="target-dexto"><td>dexto</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
@@ -240,12 +242,13 @@ ownership and native-lock requirements.
 OMP has no project trust prompt. Review code before syncing hooks: a written
 extension may execute at the next OMP startup.
 
-## Claw Code, DeepSeek Harness and GitLab Duo
+## Claw Code, DeepSeek Harness, DeerFlow and GitLab Duo
 
 The paths above show defaults. For built-in global paths, skillshare also honors:
 
 - **Claw Code:** `CLAW_CONFIG_HOME` selects `<CLAW_CONFIG_HOME>/skills`; empty or whitespace-only values use the default `~/.claw/skills`. Its project target is `.claw/skills`. Claw Code also scans the project `.agents/skills` root, the shared `.omc/skills`, `.codex/skills`, and `.claude/skills` roots, and `~/.claude/skills/omc-learned`. With `CLAW_CONFIG_HOME` set it still scans the default `~/.claw/skills`; `CODEX_HOME` adds `$CODEX_HOME/skills`, and `CLAUDE_CONFIG_DIR` adds `$CLAUDE_CONFIG_DIR/skills` and `$CLAUDE_CONFIG_DIR/skills/omc-learned`.
 - **DeepSeek Harness:** `DSH_HOME` selects `<DSH_HOME>/skills`. Empty or whitespace-only values use the default. The tool also reads `~/.agents/skills` and project `.agents/skills`; its project target stays at `.dsh/skills`. See the [native skill discovery documentation](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/README.md).
+- **DeerFlow:** Skills default to the project-root `skills/` directory. `DEER_FLOW_SKILLS_PATH` or the `skills.path` config field can override that location; there is no documented global skills directory.
 - **GitLab Duo:** `GLAB_CONFIG_DIR` selects `<GLAB_CONFIG_DIR>/skills`; otherwise `XDG_CONFIG_HOME` selects `<XDG_CONFIG_HOME>/gitlab/duo/skills`. With neither override, Windows uses `%APPDATA%\GitLab\duo\skills`, while macOS/Linux use `~/.gitlab/duo/skills`. Its project target is `skills`, not `.gitlab/duo/skills`.
 
 GitLab Duo's user-level skills are experimental and require `glab duo cli --enable-global-skills true` or `GITLAB_ENABLE_GLOBAL_SKILLS=true`. It also reads the shared `~/.agents/skills` directory when global skills are enabled. Syncing files alone does not enable discovery. See [GitLab's Agent Skills documentation](https://docs.gitlab.com/user/duo_agent_platform/customize/agent_skills/).

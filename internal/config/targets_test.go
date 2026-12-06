@@ -381,6 +381,18 @@ func TestReplitIsProjectOnly(t *testing.T) {
 	}
 }
 
+// DeerFlow documents only its project-root skills directory. Its optional
+// DEER_FLOW_SKILLS_PATH/skills.path overrides are runtime settings, not a
+// separate user-level target, so skillshare must not invent a global default.
+func TestDeerFlowIsProjectOnly(t *testing.T) {
+	if _, ok := DefaultTargets()["deerflow"]; ok {
+		t.Error("deerflow has no documented global skills path, want no default")
+	}
+	if got := filepath.ToSlash(ProjectTargets()["deerflow"].Path); got != "skills" {
+		t.Errorf("deerflow project path = %q, want skills", got)
+	}
+}
+
 func TestProjectTargetDotDirs_IncludesAlsoScans(t *testing.T) {
 	dirs := ProjectTargetDotDirs()
 

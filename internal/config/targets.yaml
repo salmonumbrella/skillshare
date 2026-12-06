@@ -229,6 +229,9 @@ targets:
       project: ".dsh/skills"
     also_scans:
       - {global: "~/.agents/skills", project: ".agents/skills"}
+  - name: deerflow
+    skills:
+      project: "skills"
   - name: devin
     skills:
       global: "~/.config/devin/skills"

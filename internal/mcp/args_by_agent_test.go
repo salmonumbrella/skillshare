@@ -130,7 +130,7 @@ func TestArgsByAgentRenderAndValidate(t *testing.T) {
 }
 
 func TestArgsByAgentSourceTypesAndRoundTrip(t *testing.T) {
-	for _, value := range []string{"null", "[]", "{kiro: null}", "{kiro: [null]}", "{kiro: [1]}", "{kiro: value}"} {
+	for _, value := range []string{"null", "[]", "{kiro: null}", "{kiro: [null]}", "{kiro: [[nested]]}", "{kiro: [{nested: value}]}", "{kiro: value}"} {
 		t.Run(value, func(t *testing.T) {
 			var node yaml.Node
 			if err := yaml.Unmarshal([]byte("test: {command: node, argsByAgent: "+value+"}"), &node); err != nil {
@@ -165,16 +165,16 @@ func TestArgsByAgentSourceTypesAndRoundTrip(t *testing.T) {
 	}
 }
 
-func TestArgsByAgentYAMLDateLiteral(t *testing.T) {
+func TestArgsByAgentYAMLLiteralParity(t *testing.T) {
 	var node yaml.Node
-	if err := yaml.Unmarshal([]byte("test: {command: node, args: [2020-01-01], argsByAgent: {kiro: [2020-01-01]}}"), &node); err != nil {
+	if err := yaml.Unmarshal([]byte("test: {command: node, args: [123, 2020-01-01, true], argsByAgent: {kiro: [123, 2020-01-01, true]}}"), &node); err != nil {
 		t.Fatal(err)
 	}
 	got, err := ParseServers(&node)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["test"].Args[0] != "2020-01-01" || got["test"].ArgsByAgent["kiro"][0] != "2020-01-01" {
+	if !reflect.DeepEqual(got["test"].Args, []string{"123", "2020-01-01", "true"}) || !reflect.DeepEqual(got["test"].Args, got["test"].ArgsByAgent["kiro"]) {
 		t.Fatalf("unexpected args: %+v", got["test"])
 	}
 }

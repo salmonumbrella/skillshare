@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -632,7 +631,7 @@ func ReferenceWarning(configPath, target string) string {
 	return fmt.Sprintf("%s %s %s; remove it there too or the next mcp sync fails", strings.Join(places, ", "), names, target)
 }
 
-// validateArgsByAgentNodes checks YAML types before decoding can coerce scalars or drop nulls.
+// validateArgsByAgentNodes rejects nulls and invalid shapes before typed decoding drops nulls.
 func validateArgsByAgentNodes(servers *yaml.Node) error {
 	servers = deref(servers)
 	if servers == nil {
@@ -643,7 +642,7 @@ func validateArgsByAgentNodes(servers *yaml.Node) error {
 		return nil
 	}
 	for i := 1; i < len(servers.Content); i += 2 {
-		// Decode into untyped values to retain null and scalar types and resolve YAML merges.
+		// Decode into untyped values to retain nulls and resolve YAML merges.
 		var fields map[string]any
 		if err := servers.Content[i].Decode(&fields); err != nil {
 			return err
@@ -662,9 +661,7 @@ func validateArgsByAgentNodes(servers *yaml.Node) error {
 				return fmt.Errorf("argsByAgent values must be lists of strings")
 			}
 			for _, item := range items {
-				switch item.(type) {
-				case string, time.Time:
-				default:
+				if item == nil {
 					return fmt.Errorf("argsByAgent values must be lists of strings")
 				}
 			}

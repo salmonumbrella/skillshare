@@ -109,15 +109,20 @@ type TargetPackage struct {
 	Manifest        string     `json:"manifest"`
 	HerdrDock       *herdrDock `json:"herdrDock,omitempty"`
 	// Path is set when this Agent's catalog points at its own folder; empty means Candidate.Path.
-	Path        string            `json:"path,omitempty"`
-	Marketplace string            `json:"marketplace,omitempty"`
-	Version     string            `json:"version,omitempty"`
-	Logo        string            `json:"logo,omitempty"`
-	Entry       string            `json:"entry,omitempty"`
-	Components  []string          `json:"components"`
-	Problem     string            `json:"problem,omitempty"`
-	ProblemKey  string            `json:"problemKey,omitempty"`
-	ProblemArgs map[string]string `json:"problemArgs,omitempty"`
+	Path        string   `json:"path,omitempty"`
+	Marketplace string   `json:"marketplace,omitempty"`
+	Version     string   `json:"version,omitempty"`
+	Logo        string   `json:"logo,omitempty"`
+	Entry       string   `json:"entry,omitempty"`
+	Components  []string `json:"components"`
+	// Compatibility is a source-declared status for targets with a versioned host
+	// contract. It is kept separate from Problem: unknown compatibility must not
+	// make an otherwise installable source unusable.
+	Compatibility         string            `json:"compatibility,omitempty"`
+	CompatibilityVersions []string          `json:"compatibilityVersions,omitempty"`
+	Problem               string            `json:"problem,omitempty"`
+	ProblemKey            string            `json:"problemKey,omitempty"`
+	ProblemArgs           map[string]string `json:"problemArgs,omitempty"`
 }
 
 // block records why this Agent cannot take the package.
@@ -222,15 +227,16 @@ const (
 // Error stay the English the CLI prints, and are the fallback when a locale lacks the key.
 // A key is absent whenever the message is assembled at runtime.
 type Host struct {
-	Target      string      `json:"target"`
-	Fingerprint string      `json:"fingerprint,omitempty"`
-	Note        string      `json:"note,omitempty"`
-	NoteKey     string      `json:"noteKey,omitempty"`
-	Version     string      `json:"version"`
-	Status      string      `json:"status"`
-	Error       string      `json:"error,omitempty"`
-	ErrorKey    string      `json:"errorKey,omitempty"`
-	Installed   []Installed `json:"installed"`
+	SelectedFrontend string      `json:"selectedFrontend,omitempty"`
+	Target           string      `json:"target"`
+	Fingerprint      string      `json:"fingerprint,omitempty"`
+	Note             string      `json:"note,omitempty"`
+	NoteKey          string      `json:"noteKey,omitempty"`
+	Version          string      `json:"version"`
+	Status           string      `json:"status"`
+	Error            string      `json:"error,omitempty"`
+	ErrorKey         string      `json:"errorKey,omitempty"`
+	Installed        []Installed `json:"installed"`
 	// NoteArgs fill the {placeholders} of NoteKey's sentence.
 	NoteArgs map[string]string `json:"noteArgs,omitempty"`
 	// ErrorArgs fill the {placeholders} of ErrorKey's sentence.
@@ -277,6 +283,7 @@ type Inventory struct {
 }
 
 type Change struct {
+	SelectedFrontend   string `json:"selectedFrontend,omitempty"`
 	herdrLayoutCleanup []herdrLayoutCleanup
 	herdrLayoutView    *herdrLayoutView
 	herdrPlacement     *herdrPlacementChange
@@ -308,10 +315,11 @@ type Change struct {
 	Action          string `json:"action"`
 	Message         string `json:"message,omitempty"`
 	// MessageKey names Message for the dashboard to translate, with MessageArgs.
-	MessageKey  string            `json:"messageKey,omitempty"`
-	MessageArgs map[string]string `json:"messageArgs,omitempty"`
-	Binding     Binding           `json:"binding"`
-	Components  []string          `json:"components,omitempty"`
+	MessageKey    string            `json:"messageKey,omitempty"`
+	MessageArgs   map[string]string `json:"messageArgs,omitempty"`
+	Binding       Binding           `json:"binding"`
+	Components    []string          `json:"components,omitempty"`
+	Compatibility string            `json:"compatibility,omitempty"`
 	// Logo is the package logo for a change with no Agent, as a data: URI.
 	Logo string `json:"logo,omitempty"`
 }
@@ -363,6 +371,10 @@ type Service struct {
 	// extra links into Pi's folder is shown as that extra's file.
 	ExtrasSources map[string]string
 	Run           Runner
+	// T3CodeInfoPlist overrides the official macOS Info.plist path in fixture
+	// tests. An empty value reads the installed app's fixed path; it is never
+	// written by Skillshare.
+	T3CodeInfoPlist string
 	// HostReads shares an Agent's read between requests that ask for it at the same time.
 	HostReads *HostReads
 	// findCodex stands in for the Codex CLI search in tests; nil searches this machine.

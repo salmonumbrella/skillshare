@@ -439,6 +439,18 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 					outcome.Message = "Existing installation adopted without changing its enabled state."
 				}
 			}
+			if s.agentOf(c.Target) == t3CodeTarget {
+				switch c.Action {
+				case "remove", "uninstall", "forget":
+					outcome.Message = "Removed managed frontend source. T3 settings and credentials are unchanged."
+					outcome.MessageKey = "plugins.outcome.t3Removed"
+				default:
+					path := filepath.Join(s.t3CodeRoot(), b.ID)
+					outcome.Message = "Frontend source saved at " + path + ". Build separately, then review Trust and Use in T3 Code."
+					outcome.MessageKey = "plugins.outcome.t3Source"
+					outcome.MessageArgs = map[string]string{"path": path}
+				}
+			}
 			if s.agentOf(c.Target) == "herdr-app" {
 				mod, launcher := s.herdrLayouts()
 				switch {

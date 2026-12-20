@@ -736,6 +736,15 @@ func printPluginPlan(p *plugin.Plan) {
 			value += ui.DimText(" · " + c.ID)
 		}
 		ui.Row(mark, c.Name, value, width)
+		if c.SelectedFrontend != "" {
+			ui.Note("T3 Code selected frontend: " + c.SelectedFrontend)
+		}
+		if c.Compatibility != "" {
+			ui.Note("T3 Code compatibility: " + c.Compatibility)
+			if c.Action != "blocked" {
+				ui.Note("Source only. Review setup and build separately, then choose Trust and Use in T3 Code.")
+			}
+		}
 		if len(c.Components) > 0 {
 			ui.Note("includes " + strings.Join(c.Components, ", "))
 		}

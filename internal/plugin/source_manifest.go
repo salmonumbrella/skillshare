@@ -19,6 +19,7 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 	c := Candidate{Targets: []string{}, Components: []string{}, TargetInfo: map[string]TargetPackage{}}
 	var claudeFields map[string]json.RawMessage
 	var rootSchema string
+	var explicitT3 *TargetPackage
 	specs := []manifestSpec{{".codex-plugin/plugin.json", "codex"}, {".claude-plugin/plugin.json", "claude"}, {".omp-plugin/plugin.json", "omp"}, {".cursor-plugin/plugin.json", "cursor"}, {".antigravity-plugin/plugin.json", "antigravity"}, {".gemini-plugin/plugin.json", "antigravity"}, {"package.json", "pi"}, {"package.json", "opencode"}, {".plugin/plugin.json", "copilot"}, {".github/plugin/plugin.json", "copilot"}, {".grok-plugin/plugin.json", "grok"}, {".muse-plugin/plugin.json", "muse"}, {"kimi.plugin.json", "kimi"}, {".kimi-plugin/plugin.json", "kimi"}, {".devin-plugin/plugin.json", "devin"}, {".hermes-plugin/plugin.yaml", "hermes"}, {"plugin.json", "codex"}, {"package.json", "omp"}}
 	for _, spec := range specs {
 		data, err := os.ReadFile(filepath.Join(root, spec.path))
@@ -48,6 +49,16 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 		_ = json.Unmarshal(m["version"], &info.Version)
 		_ = json.Unmarshal(m["description"], &desc)
 		_ = json.Unmarshal(m["$schema"], &schema)
+		// A package may explicitly opt into a target while retaining its native
+		// manifest. This reuses the existing manifest format; it does not create a
+		// second Skillshare-specific manifest or execute package code.
+		if slices.Contains(manifestTargets(m), "t3-code") {
+			var versions []string
+			if json.Unmarshal(m["t3Versions"], &versions) != nil || slices.ContainsFunc(versions, func(v string) bool { return !t3ExactVersion.MatchString(v) }) {
+				versions = nil
+			}
+			explicitT3 = &TargetPackage{Manifest: spec.path, Version: info.Version, Components: []string{"frontend"}, Compatibility: "unknown", CompatibilityVersions: versions}
+		}
 		if spec.path == "plugin.json" {
 			rootSchema = schema
 			switch schema {
@@ -227,6 +238,22 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 	} else {
 		delete(c.TargetInfo, "muse")
 	}
+	if explicitT3 != nil && c.Name != "" {
+		c.TargetInfo["t3-code"] = *explicitT3
+	}
+	if t3WebWorkspace(root) && explicitT3 == nil {
+		if c.Name == "" {
+			c.Name = "t3-web"
+		}
+		c.TargetInfo[t3CodeTarget] = TargetPackage{Manifest: "apps/web/package.json", Components: []string{"frontend"}, Compatibility: "unknown"}
+	}
+	if info, ok := t3CodeInfo(root); ok {
+		if c.Name == "" {
+			c.Name = "roam-chat-context"
+			c.Description = "Roam Chat Context custom frontend for T3 Code"
+		}
+		c.TargetInfo["t3-code"] = info
+	}
 	c.collectTargets()
 	if c.Name == "" {
 		return c, agentError{
@@ -235,6 +262,21 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 		}
 	}
 	return c, nil
+}
+
+// manifestTargets accepts an explicit target list in an already-supported
+// native manifest. It is intentionally narrow so an arbitrary package.json or
+// source file cannot become a T3 frontend by convention alone.
+func manifestTargets(m map[string]json.RawMessage) []string {
+	var targets []string
+	if json.Unmarshal(m["targets"], &targets) == nil {
+		return targets
+	}
+	var target string
+	if json.Unmarshal(m["target"], &target) == nil && target != "" {
+		return []string{target}
+	}
+	return nil
 }
 
 // claudeCatalogCandidate describes a Claude plugin that has no plugin.json: its catalog entry

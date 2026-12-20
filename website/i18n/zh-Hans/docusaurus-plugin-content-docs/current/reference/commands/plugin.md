@@ -71,7 +71,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
+| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `t3-code`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
 | `--plugin NAME` | Select one plugin from a source marketplace |
 | `--name NAME` | Logical package name when adding or importing |
 | `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Muse, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
@@ -171,6 +171,7 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 | Pi | `package.json` with `pi` resources, or `pi-package` keyword and conventional resource folders | Yes | Yes, with native project trust | Refresh managed source snapshot |
 | Oh My Pi | Marketplace-backed local/Git plugins with native-compatible metadata, and `npm:` packages | Fresh-cache install/reinstall, import and scoped removal | At OMP's project anchor | Updates reinstall into fresh cache; removal retains shared cache; [`prune`](#omp-prune) removes what nothing uses |
 | OpenCode | `package.json` with an SDK dependency, `.opencode/plugins/` entry, or explicit `--entry` | Yes | Yes | Refresh managed source snapshot |
+| T3 Code | 自定义前端源码 | Yes | No | 更新托管的源码副本 |
 | Herdr app | 无 plugin manifest 的 source 根目录下的 `mods/<id>/main.js`，或用 `--entry` 指定的启动器 | Yes | No | 替换 Skillshare 安装的文件 |
 
 | Antigravity CLI | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、根目录下的 `plugin.json`，或 `agy` 接受的 Claude manifest | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
@@ -241,6 +242,20 @@ targets:
 对这些本地 packages 使用 `plugin add`。不支持导入预先存在的本地文件夹或
 marketplace 安装。Skillshare 拒绝覆盖非自身拥有的文件夹、symlinks 或本地已编辑的受管理内容。plugin 的 hook 运行时留下的 Python `__pycache__` 文件夹不算编辑。
 显式的 Antigravity manifest 名称可以在 Git 检出和快照之间保持身份稳定。
+
+### T3 Code {#t3-code}
+
+全局跟踪自定义前端。构建前请检查兼容性并阅读项目的安装说明。
+
+```sh
+skillshare plugin discover harpreetchima/roam-chat-context -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3-code --dry-run -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3-code --no-tui -g
+```
+
+Skillshare 会复制源码，不会执行构建脚本或安装辅助程序。请在 T3 中选择 **View → Use Custom Frontend…** 并自行确认是否信任。移除正在使用的前端前，请选择 **View → Restore Bundled Frontend**。移除时会保留图谱凭据。
+
+支持 Roam Chat Context 和包含 T3 Web 工作区的分支。也可以在现有插件清单中指定 `"targets": ["t3-code"]`，并通过可选的 `"t3Versions": ["v0.1.17"]` 列出确切版本。预览会读取 T3 桌面设置中保存的选择和 Mac 官方应用的 Info.plist。版本不兼容时会阻止安装或更新，缺少版本信息时会显示未知。请使用单独的副本构建，避免本地修改阻碍更新。
 
 ### Herdr app {#herdr-app}
 

@@ -20,6 +20,9 @@ type cursorOwner struct {
 
 // localRoot returns the plugin folder and the Agent folder (or project) it lives in.
 func (s *Service) localRoot(target string) (string, string, error) {
+	if target == t3CodeTarget {
+		return s.t3CodeRoot(), s.managedRoot(), nil
+	}
 	if target == "antigravity" && s.ProjectRoot != "" {
 		hidden := filepath.Join(s.ProjectRoot, ".agents", "plugins")
 		visible := filepath.Join(s.ProjectRoot, "_agents", "plugins")

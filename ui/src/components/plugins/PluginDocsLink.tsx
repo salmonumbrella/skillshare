@@ -3,6 +3,7 @@ import { useT } from '../../i18n';
 
 // Vendor-owned documentation; Skillshare's support limits are described separately.
 const docs: Record<string, string> = {
+  't3-code': 'https://github.com/pingdotgg/t3code/blob/main/docs/user/custom-frontends.md',
   claude: 'https://code.claude.com/docs/en/discover-plugins',
   codex: 'https://developers.openai.com/codex/plugins/',
   cursor: 'https://prod.cursor.com/docs/plugins',

@@ -2,7 +2,7 @@
 
 Plugins are complete native packages, not standalone skills. Keep their components
 together. Install targets: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias),
-`antigravity-cli`, `copilot`, `muse`, `pi`, `opencode`, `omp`, and `herdr-app`. Grok supports native import/removal,
+`antigravity-cli`, `copilot`, `muse`, `pi`, `opencode`, `omp`, `t3-code`, and `herdr-app`. Grok supports native import/removal,
 with trust/install handled in Grok. Kimi, Hermes, and Devin are discovery-only.
 Read `targetDefinitions` from JSON output instead of assuming every format supports
 all operations. `targetInfo` reports per-target components, version, and problems.
@@ -189,6 +189,11 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   `.agents/plugins/` (existing `_agents/plugins/` is supported). This targets desktop/workspace
   discovery, not the separate standalone agy CLI plugin store. Use `antigravity-cli` for that
   store; `agy` remains the desktop alias. No Gemini CLI adapter is provided.
+- T3 Code (`t3-code`, global only) tracks a custom frontend source. Preview with
+  `skillshare plugin add harpreetchima/roam-chat-context --target t3-code --dry-run -g`.
+  Check compatibility before building. Skillshare never runs the build, installs
+  helpers or grants trust. Select the built frontend in T3 yourself and restore
+  the bundled frontend before removal. Graph credentials remain untouched.
 - Herdr app (`herdr-app`, global only): a source with no plugin manifest and root
   `mods/<id>/main.js`, copied to `<home>/mods/<id>` (home `$HERDR_APP_HOME`, default `~/.config/herdr-app`);
   `--entry bin/<command>` installs a launcher and prints its stable managed entry path (macOS and Linux).

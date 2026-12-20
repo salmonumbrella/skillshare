@@ -251,6 +251,18 @@ func TestPluginUpdateAllDryRunReportsOMPFailure(t *testing.T) {
 	}
 }
 
+func TestT3CodePluginHelpAndCompletions(t *testing.T) {
+	output := captureStdout(t, printPluginHelp)
+	if !strings.Contains(output, "t3-code") || !strings.Contains(output, "Trust and Use") {
+		t.Fatalf("missing T3 Code target or trust guidance: %s", output)
+	}
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell", "nushell"} {
+		if !strings.Contains(shells[shell].script, "t3-code") {
+			t.Errorf("%s omits T3 Code", shell)
+		}
+	}
+}
+
 func TestPluginTargetCompletionsIncludeHerdr(t *testing.T) {
 	for _, shell := range []string{"bash", "zsh", "fish", "powershell", "nushell"} {
 		if !strings.Contains(shells[shell].script, "herdr-app") {
@@ -316,5 +328,16 @@ func TestPluginSyncDryRunSkipsAgentWithoutCLI(t *testing.T) {
 		} else if strings.Count(output, "skipped: omp (not installed here)") != 1 || !strings.Contains(output, "claude · install") || strings.Contains(output, "blocked") {
 			t.Fatalf("bad preview: %s", output)
 		}
+	}
+}
+
+func TestT3CodeCompatibilityPreview(t *testing.T) {
+	output := captureStdout(t, func() {
+		printPluginPlan(&plugin.Plan{Changes: []plugin.Change{{
+			Name: "notes", Target: "t3-code", Action: "install", Compatibility: "unknown",
+		}}})
+	})
+	if !strings.Contains(output, "T3 Code compatibility: unknown") || !strings.Contains(output, "Trust and Use") {
+		t.Fatalf("T3 preview should explain compatibility and manual trust: %s", output)
 	}
 }

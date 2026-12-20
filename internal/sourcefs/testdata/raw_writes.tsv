@@ -348,6 +348,7 @@ internal/plugin/source.go	acquireRef	os.RemoveAll	root	plugin
 internal/plugin/source.go	copyTree	os.MkdirAll	to	plugin
 internal/plugin/source.go	copyTree	os.Symlink	link, to	plugin
 internal/plugin/source.go	copyTree	os.WriteFile	to	plugin
+internal/plugin/t3_code.go	(*Service).applyT3Code	os.RemoveAll	snapshot	plugin
 internal/projects/extras.go	(*Service).EditExtras	os.MkdirAll	out.After[i].Source	extras
 internal/projects/lock.go	lockPath	os.MkdirAll	dir	config
 internal/resource/agent.go	(AgentKind).CreateLink	os.Symlink	src, dst	target

@@ -111,6 +111,8 @@ func (s *Service) storeIdentity(target string) string {
 			dir, _, _ = s.localRoot(target)
 		case "herdr-app":
 			dir = herdrHome()
+		case "t3-code":
+			dir = s.t3CodeRoot()
 		case "muse":
 			dir = museDataDir()
 		default:

@@ -70,7 +70,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | 可重複指定：`claude`、`codex`、`cursor`、`antigravity`（別名 `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`herdr-app`，或[某個 Agent 的另一個帳號](#accounts)的名稱；請參閱下方的 capability 表 |
+| `--target TARGET` | 可重複指定：`claude`、`codex`、`cursor`、`antigravity`（別名 `agy`）、`antigravity-cli`、`copilot`、`grok`、`muse`、`pi`、`omp`、`opencode`、`t3-code`、`herdr-app`，或[某個 Agent 的另一個帳號](#accounts)的名稱；請參閱下方的 capability 表 |
 | `--plugin NAME` | 從 source marketplace 選擇一個 plugin |
 | `--name NAME` | 新增或匯入時使用的邏輯套件名稱 |
 | `--from TARGET` | 從 Claude、Codex、Antigravity CLI、Copilot、Grok、Muse、Pi、OMP marketplaces、OpenCode 或[某個 Agent 的另一個帳號](#accounts)匯入 |
@@ -170,6 +170,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 | Pi | 含 `pi` resources 的 `package.json`，或帶有 `pi-package` 關鍵字與慣用 resource 資料夾 | Yes | Yes，需原生專案信任 | 重新整理受管理的 source 快照 |
 | Oh My Pi | 以 marketplace 為基礎、具有原生相容 metadata 的本機/Git plugins，以及 `npm:` 套件 | 全新 cache 的安裝/重新安裝、匯入與限定 scope 的移除 | 在 OMP 的 project anchor | 更新會重新安裝到全新 cache；移除時保留共用 cache；沒有人使用的部分由 [`prune`](#omp-prune) 移除 |
 | OpenCode | 含 SDK 依賴的 `package.json`、`.opencode/plugins/` 項目，或明確的 `--entry` | Yes | Yes | 重新整理受管理的 source 快照 |
+| T3 Code | 自訂前端原始碼 | Yes | No | 更新受管理的原始碼副本 |
 | Herdr app | 無 plugin manifest 的 source 根目錄下的 `mods/<id>/main.js`，或以 `--entry` 指定的啟動器 | Yes | No | 取代 Skillshare 安裝的檔案 |
 
 | Antigravity CLI | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、根目錄的 `plugin.json`，或 `agy` 接受的 Claude manifest | Yes | No | 重新整理已檢視的 source，僅在原生啟用狀態已知且為啟用時 |
@@ -241,6 +242,20 @@ marketplace registry：
 對這類本機套件請使用 `plugin add`。不支援匯入既有的本機資料夾或 marketplace 安裝。Skillshare
 拒絕覆寫非自身擁有的資料夾、symlink，或本機已編輯過的受管理內容。plugin 的 hook 執行時留下的 Python `__pycache__` 資料夾不算編輯。明確的 Antigravity manifest
 名稱能讓身分識別在 Git checkout 與快照之間保持穩定。
+
+### T3 Code {#t3-code}
+
+全域追蹤自訂前端。建置前請檢查相容性並閱讀專案的安裝說明。
+
+```sh
+skillshare plugin discover harpreetchima/roam-chat-context -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3-code --dry-run -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3-code --no-tui -g
+```
+
+Skillshare 會複製原始碼，不會執行建置指令碼或安裝輔助程式。請在 T3 中選擇 **View → Use Custom Frontend…** 並自行確認是否信任。移除使用中的前端前，請選擇 **View → Restore Bundled Frontend**。移除時會保留圖譜憑證。
+
+支援 Roam Chat Context 和包含 T3 Web 工作區的分支。也可以在現有外掛清單指定 `"targets": ["t3-code"]`，並透過選用的 `"t3Versions": ["v0.1.17"]` 列出確切版本。預覽會讀取 T3 桌面設定中儲存的選擇和 Mac 官方應用程式的 Info.plist。版本不相容時會阻止安裝或更新，缺少版本資訊時會顯示未知。請使用單獨的副本建置，避免本機變更阻礙更新。
 
 ### Herdr app {#herdr-app}
 

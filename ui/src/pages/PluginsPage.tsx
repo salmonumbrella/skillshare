@@ -1229,6 +1229,18 @@ export default function PluginsPage() {
                             <span>{t('plugins.preservedKeys')}</span> {c.preservedKeys.join(' · ')}
                           </span>
                         )}
+                        {c.compatibility && c.compatibility !== 'incompatible' && (
+                          <span className="text-xs text-ink-3">
+                            {c.compatibility === 'compatible'
+                              ? t('plugins.t3Compatible')
+                              : t('plugins.t3Unknown')}
+                          </span>
+                        )}
+                        {c.selectedFrontend && (
+                          <span className="text-xs text-ink-3">
+                            {t('plugins.t3Selection')} {c.selectedFrontend}
+                          </span>
+                        )}
                         {c.action === 'record' ? (
                           <span className="text-xs text-ink-3">{t('plugins.recordHelp')}</span>
                         ) : (

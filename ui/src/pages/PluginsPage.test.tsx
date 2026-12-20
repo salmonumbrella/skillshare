@@ -99,6 +99,40 @@ describe('PluginsPage', () => {
       on({ event: 'done', failure: '' });
     });
   });
+  it('includes T3 compatibility and the saved frontend in a sync preview', async () => {
+    vi.mocked(pluginsApi.list).mockResolvedValue({
+      targetDefinitions: [
+        { target: 't3-code', label: 'T3 Code', project: false, operations: ['sync'] },
+      ],
+      packages: {
+        notes: {
+          bindings: { 't3-code': { id: 'notes', source: 'owner/notes', refChanged: true } },
+        },
+      },
+      hosts: [{ target: 't3-code', version: 'v0.1.17', status: 'ready', installed: [] }],
+    });
+    vi.mocked(pluginsApi.preview).mockResolvedValue({
+      revision: 't3-review',
+      blocked: false,
+      changes: [
+        {
+          name: 'notes',
+          target: 't3-code',
+          id: 'notes',
+          action: 'update',
+          compatibility: 'unknown',
+          selectedFrontend: '/fixture/dist',
+        },
+      ],
+    });
+    mount();
+    await screen.findByRole('checkbox', { name: 'notes' });
+    fireEvent.click(screen.getByRole('button', { name: 'plugins.sync' }));
+    const dialog = await screen.findByRole('dialog', { name: 'plugins.preview' });
+    expect(within(dialog).getByText('plugins.t3Unknown')).toBeInTheDocument();
+    expect(within(dialog).getByText(/fixture\/dist/)).toBeInTheDocument();
+    expect(pluginsApi.apply).not.toHaveBeenCalled();
+  });
   it('shows full-inventory ref work in the row and Sync rail, then refreshes after Sync', async () => {
     let resolveFull!: (value: PluginInventory) => void;
     let synced = false;

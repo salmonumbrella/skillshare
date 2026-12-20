@@ -99,7 +99,7 @@ CLI that is installed but failing, and every other action still block.
 
 | Option | Meaning |
 |---|---|
-| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
+| `--target TARGET` | Repeatable selection: `claude`, `codex`, `cursor`, `antigravity` (`agy` alias), `antigravity-cli`, `copilot`, `grok`, `muse`, `pi`, `omp`, `opencode`, `t3-code`, `herdr-app`, or the name of [another account of an Agent](#accounts); see the capability table below |
 | `--plugin NAME` | Select one plugin from a source marketplace |
 | `--name NAME` | Logical package name when adding or importing |
 | `--from TARGET` | Import from Claude, Codex, Antigravity CLI, Copilot, Grok, Muse, Pi, OMP marketplaces, OpenCode, or [another account of an Agent](#accounts) |
@@ -199,6 +199,7 @@ Every skill is audited before it is written. A finding at or above the block thr
 | Pi | `package.json` with `pi` resources, or `pi-package` keyword and conventional resource folders | Yes | Yes, with native project trust | Refresh managed source snapshot |
 | Oh My Pi | Marketplace-backed local/Git plugins with native-compatible metadata, and `npm:` packages | Fresh-cache install/reinstall, import and scoped removal | At OMP's project anchor | Updates reinstall into fresh cache; removal retains shared cache; [`prune`](#omp-prune) removes what nothing uses |
 | OpenCode | `package.json` with an SDK dependency, `.opencode/plugins/` entry, or explicit `--entry` | Yes | Yes | Refresh managed source snapshot |
+| T3 Code | Custom frontend source | Yes | No | Refresh the managed source copy |
 | Herdr app | Root `mods/<id>/main.js` in a source with no plugin manifest, or a launcher named by `--entry` | Yes | No | Replace the files Skillshare installed |
 
 | Antigravity CLI | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, root `plugin.json`, or Claude manifest accepted by `agy` | Yes | No | Refresh reviewed source, only if native enabled state is known and enabled |
@@ -281,6 +282,20 @@ folders, symlinks, or locally edited managed content. Python `__pycache__`
 folders that a plugin's hooks leave behind when they run are not counted as edits.
 An explicit Antigravity
 manifest name keeps the identity stable across Git checkouts and snapshots.
+
+### T3 Code {#t3-code}
+
+Track a custom frontend globally. Review compatibility and the project’s setup instructions before building it.
+
+```sh
+skillshare plugin discover harpreetchima/roam-chat-context -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3-code --dry-run -g
+skillshare plugin add harpreetchima/roam-chat-context --target t3-code --no-tui -g
+```
+
+Skillshare keeps a copy of the source. It never runs the project’s build or helper installer. Choose **View → Use Custom Frontend…** in T3 and review its trust prompt yourself. Before removing an active frontend, choose **View → Restore Bundled Frontend**. Removal leaves graph credentials alone.
+
+Skillshare recognizes Roam Chat Context and forks containing the T3 web workspace. A native plugin manifest can also opt in with `"targets": ["t3-code"]` and optionally list exact releases in `"t3Versions": ["v0.1.17"]`. The preview reads the saved selection from T3’s desktop settings and the version from the official Mac app’s Info.plist. An unsupported version blocks installation or update. Missing version information is reported as unknown. Build from a separate copy so local changes do not prevent updates.
 
 ### Herdr app {#herdr-app}
 

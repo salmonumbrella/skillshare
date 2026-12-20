@@ -53,6 +53,13 @@ func printPluginDiscovery(d *plugin.Discovery) {
 			}
 			ui.Row(mark, c.Name, value, width)
 		}
+		if info, ok := c.TargetInfo["t3-code"]; ok {
+			versions := "unknown"
+			if len(info.CompatibilityVersions) > 0 {
+				versions = strings.Join(info.CompatibilityVersions, ", ")
+			}
+			ui.Note("T3 Code versions: " + versions)
+		}
 		if c.Problem != "" {
 			ui.Note(c.Problem)
 		}

@@ -47,6 +47,8 @@ func validTargetID(target, id string) bool {
 		return namePattern.MatchString(id) || validID(id)
 	case "pi", "opencode":
 		return id != "" && !strings.HasPrefix(id, "-") && !strings.ContainsAny(id, "\x00\r\n")
+	case "t3-code":
+		return namePattern.MatchString(id)
 	}
 	return false
 }
@@ -156,6 +158,8 @@ func (s *Service) additionalHost(ctx context.Context, target string) Host {
 		}
 		h.NoteKey = "plugins.note.opencode"
 		h.Note = "Plugin registrations only. OpenCode loads code and resolves dependencies on startup."
+	case "t3-code":
+		return s.t3CodeHost(target)
 	default:
 		err = fmt.Errorf("unsupported plugin target %q", target)
 	}
@@ -179,7 +183,7 @@ func (s *Service) verifyAdditional(ctx context.Context, target, action, id strin
 	if !slices.Contains([]string{"install", "update", "remove", "uninstall"}, action) {
 		return fmt.Errorf("unsupported plugin action %s", action)
 	}
-	if agent == "herdr-app" || agent == "cursor" || agent == "antigravity" || agent == "opencode" {
+	if agent == "herdr-app" || agent == "cursor" || agent == "antigravity" || agent == "opencode" || agent == "t3-code" {
 		return nil
 	}
 	command := action
@@ -225,6 +229,8 @@ func (s *Service) applyAdditional(ctx context.Context, c Change, b Binding) erro
 		return s.applyLocal(c, b, root)
 	case "opencode":
 		return s.applyOpenCode(ctx, c, b)
+	case "t3-code":
+		return s.applyT3Code(c, b, root)
 	case "pi":
 		if c.Action == "update" {
 			// An imported package updates natively; pi update keeps its settings entry.

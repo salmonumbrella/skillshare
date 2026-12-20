@@ -26,6 +26,9 @@ func TargetDefinitions() []TargetDefinition {
 		{Target: "antigravity", Label: "Antigravity Desktop", Project: true, Operations: []string{"add", "sync", "check", "update", "remove", "enable", "disable"}},
 		{Target: "pi", Label: "Pi", Project: true, Operations: all},
 		{Target: "opencode", Label: "OpenCode", Project: true, Operations: all},
+		// T3 Code custom frontends are source snapshots. Skillshare never changes the
+		// desktop's selected frontend, trust decision, or credentials.
+		{Target: "t3-code", Label: "T3 Code", Operations: []string{"add", "sync", "check", "update", "remove", "enable", "disable"}},
 		{Target: "omp", Label: "Oh My Pi", Project: true, Operations: []string{"add", "import", "sync", "check", "update", "remove", "enable", "disable"}, Reason: "Reviewed marketplace installs, updates and scoped removals are supported. Updates reinstall into a fresh cache; removal retains shared cache and settings, and OMP's native upgrade never runs because it can damage other projects.", ReasonKey: "plugins.reason.omp"},
 		{Target: "antigravity-cli", Label: "Antigravity CLI", Operations: all},
 		{Target: "copilot", Label: "GitHub Copilot CLI", Operations: all},

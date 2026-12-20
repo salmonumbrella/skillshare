@@ -54,7 +54,7 @@ func printPluginHelp() {
 			{"-p, --project", "Project configuration (supported targets only)"},
 		}},
 		helpGroup{title: "Targets", rows: []helpRow{
-			{"Supported", "claude, codex, cursor, antigravity (desktop; alias: agy),\nantigravity-cli, copilot, grok, muse, pi, opencode, omp, herdr-app"},
+			{"Supported", "claude, codex, cursor, antigravity (desktop; alias: agy),\nantigravity-cli, copilot, grok, muse, pi, opencode, omp, herdr-app, t3-code"},
 			{"Discovery only", "kimi, hermes, devin (native automation not yet verified)"},
 			{"Project", "claude, antigravity, pi, opencode, omp"},
 		}},
@@ -81,6 +81,7 @@ func printPluginHelp() {
 			"Codex has no project installation; update re-adds a plugin enabled in Codex.",
 			"OMP manages marketplace plugins only and loads their extension modules at its next start.",
 			"Enable/disable saves sync selection for a target the plugin is bound to; run sync to install/remove it.",
+			"T3 Code tracks frontend sources. Build separately and confirm Trust and Use in T3.",
 			"Authentication, hook trust and command-source approval remain in the native client.",
 			"Unimport also removes native-client config or login associated with that install.",
 			"Use check before update. Import does not reinstall or change enabled state.",

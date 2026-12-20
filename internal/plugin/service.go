@@ -396,7 +396,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
 				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
-				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
+				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin", "t3-code":
 					b.ID = c.Name
 				case "herdr-app":
 					b.ID, b.Entry = c.Name, c.TargetInfo[agent].Entry
@@ -415,6 +415,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				recipe := declareBinding(b)
 				change := Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "install", Components: b.Components, recipe: &recipe, sourceVersion: &c.Version}
+				if agent == "t3-code" {
+					setT3Compatibility(&change, c.TargetInfo[agent], host(target))
+				}
 				if c.Problem != "" || !slices.Contains(c.Targets, agent) {
 					change.Action = "blocked"
 					change.Message = c.Problem
@@ -1009,6 +1012,26 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 		}
 		c.Message, c.MessageKey, c.MessageArgs = message, key, args
 	}
+	if agent == t3CodeTarget {
+		c.SelectedFrontend = h.SelectedFrontend
+		if c.Action == "install" || c.Action == "update" || c.Action == "remove" || c.Action == "uninstall" {
+			if s.t3SelectedSource(c.Binding, h.SelectedFrontend) {
+				failChange("Choose View → Restore Bundled Frontend in T3 Code before changing the selected source folder.", "plugins.problem.t3Selected", nil)
+				return c
+			}
+		}
+		if r.Action == "sync" && c.Binding.Selected() && (c.Action == "install" || c.Action == "noop" || c.Action == "update") && c.Compatibility == "" {
+			info, err := s.t3SyncInfo(ctx, c)
+			if err != nil {
+				failChange(err.Error(), "", nil)
+				return c
+			}
+			if !setT3Compatibility(&c, info, h) {
+				failChange(c.Message, c.MessageKey, c.MessageArgs)
+				return c
+			}
+		}
+	}
 	if agent == "pi" && c.Binding.PiRegistration != "" && len(c.piRecord) == 0 && (c.Action == "install" || c.Action == "uninstall" || c.Action == "remove" || c.Action == "update") {
 		if err := s.preparePiRegistration(ctx, &c); err != nil {
 			failChange(err.Error(), "", nil)
@@ -1224,7 +1247,10 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 	if r.SourceRef != "" {
 		ref = r.SourceRef
 	}
-	if r.Action == "check" && s.sourceUnmoved(ctx, b, source, ref, plugin, entry) {
+	// T3 checks still rediscover an unchanged source so compatibility is evaluated
+	// against the verified desktop version; a digest-only noop would hide a newly
+	// unsupported host after the desktop updates.
+	if r.Action == "check" && agent != "t3-code" && s.sourceUnmoved(ctx, b, source, ref, plugin, entry) {
 		c.Action, c.Components = "noop", b.Components
 		return c, nil
 	}
@@ -1263,6 +1289,9 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 	}
 	c.Components, c.sourceVersion = candidate.TargetInfo[agent].Components, &candidate.Version
+	if agent == "t3-code" && !setT3Compatibility(&c, candidate.TargetInfo[agent], host) {
+		return c, nil
+	}
 	if disc.Digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
 		c.Action = "noop"
 	} else if r.Action == "check" {

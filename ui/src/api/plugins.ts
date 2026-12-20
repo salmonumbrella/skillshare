@@ -109,6 +109,7 @@ export interface PluginInventory {
   /** `status`: 'ready' | 'missing' (its CLI is not on PATH here) | 'blocked' (deal with it in the Agent). */
   /** `managedMarketplaces`: the Claude/Codex marketplaces Skillshare registered from its own state directory. */
   hosts: {
+    selectedFrontend?: string;
     target: PluginTarget;
     version: string;
     status: string;
@@ -270,6 +271,8 @@ export interface PluginCandidate {
       version?: string;
       logo?: string;
       entry?: string;
+      compatibility?: string;
+      compatibilityVersions?: string[];
       herdrDock?: { place: string; size?: number };
       components: string[];
       problem?: string;
@@ -306,6 +309,8 @@ export interface PluginPlan {
     messageKey?: string;
     messageArgs?: Record<string, string>;
     components?: string[];
+    compatibility?: 'compatible' | 'incompatible' | 'unknown';
+    selectedFrontend?: string;
     preservedKeys?: string[];
     logo?: string;
     binding?: PluginBinding;

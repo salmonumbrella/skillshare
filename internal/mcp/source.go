@@ -631,7 +631,7 @@ func ReferenceWarning(configPath, target string) string {
 	return fmt.Sprintf("%s %s %s; remove it there too or the next mcp sync fails", strings.Join(places, ", "), names, target)
 }
 
-// validateArgsByAgentNodes rejects nulls and invalid shapes before typed decoding drops nulls.
+// validateArgsByAgentNodes rejects nulls before typed decoding drops them.
 func validateArgsByAgentNodes(servers *yaml.Node) error {
 	servers = deref(servers)
 	if servers == nil {
@@ -651,20 +651,8 @@ func validateArgsByAgentNodes(servers *yaml.Node) error {
 		if !exists {
 			continue
 		}
-		lists, ok := value.(map[string]any)
-		if !ok {
-			return fmt.Errorf("argsByAgent must be a mapping of string lists")
-		}
-		for _, value := range lists {
-			items, ok := value.([]any)
-			if !ok {
-				return fmt.Errorf("argsByAgent values must be lists of strings")
-			}
-			for _, item := range items {
-				if item == nil {
-					return fmt.Errorf("argsByAgent values must be lists of strings")
-				}
-			}
+		if err := rejectArgsByAgentNulls(value); err != nil {
+			return err
 		}
 	}
 	return nil

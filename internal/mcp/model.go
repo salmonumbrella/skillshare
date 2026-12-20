@@ -107,6 +107,34 @@ func (s Server) Shared() bool { return s.Global != nil && !*s.Global }
 // and saving it drops them.
 var legacyServerFields = []string{"piExtension", "piOptionsPrune"}
 
+// rejectArgsByAgentNulls catches nulls that typed decoding would silently discard.
+func rejectArgsByAgentNulls(value any) error {
+	if value == nil {
+		return fmt.Errorf("argsByAgent must be a mapping of string lists without nulls")
+	}
+	switch value := value.(type) {
+	case map[string]any:
+		for _, item := range value {
+			if err := rejectArgsByAgentNulls(item); err != nil {
+				return err
+			}
+		}
+	case map[any]any:
+		for _, item := range value {
+			if err := rejectArgsByAgentNulls(item); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, item := range value {
+			if err := rejectArgsByAgentNulls(item); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // UnmarshalJSON ignores legacyServerFields and converts directTools as loading does, so a
 // dashboard that still sends them can save.
 func (s *Server) UnmarshalJSON(data []byte) error {
@@ -115,20 +143,12 @@ func (s *Server) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if raw, ok := fields["argsByAgent"]; ok {
-		var lists map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &lists); err != nil || lists == nil {
-			return fmt.Errorf("argsByAgent must be a mapping of string lists")
+		var value any
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return err
 		}
-		for agent, value := range lists {
-			var items []json.RawMessage
-			if err := json.Unmarshal(value, &items); err != nil || items == nil {
-				return fmt.Errorf("argsByAgent.%s must be a list of strings", agent)
-			}
-			for _, item := range items {
-				if string(item) == "null" {
-					return fmt.Errorf("argsByAgent.%s must be a list of strings", agent)
-				}
-			}
+		if err := rejectArgsByAgentNulls(value); err != nil {
+			return err
 		}
 	}
 	for _, key := range legacyServerFields {

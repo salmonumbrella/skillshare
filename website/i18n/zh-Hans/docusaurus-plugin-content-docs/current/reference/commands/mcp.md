@@ -120,6 +120,7 @@ Skillshare 配置中。schema 是仓库中的 `schemas/mcp.schema.json`。
 |---|---|
 | `command` | 本地可执行文件；与 `url` 互斥 |
 | `args` | 本地可执行文件的字面参数列表 |
+| `argsByAgent` | 仅限 stdio：按 Agent ID 设置完整的字面参数列表，替换 `args`。`[]` 表示无参数；未指定的 Agent 使用 `args`，账户继承其 Agent 的列表。 |
 | `env` | 本地环境变量值：字符串或 `{fromEnv: VARIABLE}` |
 | `url` | HTTP(S) MCP 端点；不能包含内嵌凭据或 fragment |
 | `headers` | HTTP header：字符串或 `{fromEnv: VARIABLE}` |

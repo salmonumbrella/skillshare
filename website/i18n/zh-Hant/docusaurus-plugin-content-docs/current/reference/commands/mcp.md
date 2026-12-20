@@ -90,6 +90,7 @@ Add、edit、remove 與 import 在 **Save and sync** 或 **Save only** 之前會
 |---|---|
 | `command` | 本機執行檔；與 `url` 互斥 |
 | `args` | 本機執行檔的字面參數列表 |
+| `argsByAgent` | 僅限 stdio：依 Agent ID 設定完整的字面參數列表，取代 `args`。`[]` 表示無參數；未指定的 Agent 使用 `args`，帳號繼承其 Agent 的列表。 |
 | `env` | 本機環境變數值：字串或 `{fromEnv: VARIABLE}` |
 | `url` | HTTP(S) MCP 端點；不可含內嵌憑證或 fragment |
 | `headers` | HTTP headers：字串或 `{fromEnv: VARIABLE}` |

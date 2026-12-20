@@ -81,6 +81,9 @@ func renderEntry(target string, s Server) (map[string]any, error) {
 	if s.Disabled {
 		return renderDisabled(target, s)
 	}
+	if args, ok := s.ArgsByAgent[target]; ok {
+		s.Args = args
+	}
 	if target == "pi" {
 		return renderPi(s)
 	}

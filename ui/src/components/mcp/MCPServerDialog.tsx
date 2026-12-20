@@ -926,6 +926,7 @@ export default function MCPServerDialog({
       : {
           command: cmd,
           ...(args.length > 0 && { args }),
+          ...(draft.argsByAgent && { argsByAgent: draft.argsByAgent }),
           ...(env.some((r) => r.key.trim()) && { env: valueMap(env) }),
         };
     const transport = http ? 'streamable-http' : 'stdio';

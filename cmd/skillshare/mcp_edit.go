@@ -62,6 +62,7 @@ func patchMCPServer(server mcp.Server, o mcpOptions) mcp.Server {
 	if o.url != "" {
 		server.Command = ""
 		server.Args = nil
+		server.ArgsByAgent = nil
 		server.Env = nil
 		server.URL = o.url
 		server.Transport = ""

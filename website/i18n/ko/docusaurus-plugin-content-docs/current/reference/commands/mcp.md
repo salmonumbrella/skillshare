@@ -119,6 +119,7 @@ source가 한 번 저장되기 전에 검증되며, 이후의 네이티브 파�
 |---|---|
 | `command` | 로컬 실행 파일; `url`과 함께 사용 불가 |
 | `args` | 로컬 실행 파일용 리터럴 인자 목록 |
+| `argsByAgent` | stdio 전용. Agent ID별 리터럴 인자 목록으로 `args` 전체를 대체합니다. `[]`는 인자 없음이며, 미지정 Agent는 `args`를 사용하고 계정은 Agent 설정을 상속합니다. |
 | `env` | 로컬 환경 값: 문자열 또는 `{fromEnv: VARIABLE}` |
 | `url` | HTTP(S) MCP 엔드포인트; 자격 증명이나 fragment 포함 불가 |
 | `headers` | HTTP 헤더: 문자열 또는 `{fromEnv: VARIABLE}` |

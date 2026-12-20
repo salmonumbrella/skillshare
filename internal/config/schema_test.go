@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/jsonschema-go/jsonschema"
 )
 
 func TestSave_IncludesSchemaComment(t *testing.T) {
@@ -477,5 +479,39 @@ func TestSchema_TargetConfigAllowsOpenCodeAgent(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("targetConfig.agent enum missing opencode: %v", enums)
+	}
+}
+
+func TestSchema_MCPArgsByAgent(t *testing.T) {
+	raw, err := os.ReadFile("../../schemas/mcp.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema jsonschema.Schema
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := schema.Resolve(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		server string
+		valid  bool
+	}{
+		{`{"command":"node","argsByAgent":{"kiro":[],"pi":["x"]}}`, true},
+		{`{"command":"node","argsByAgent":{"unknown":["x"]}}`, false},
+		{`{"command":"node","argsByAgent":{"kiro":null}}`, false},
+		{`{"command":"node","argsByAgent":{"kiro":[1]}}`, false},
+		{`{"url":"https://example.com","argsByAgent":{}}`, false},
+		{`{"disabled":true,"argsByAgent":{}}`, false},
+	} {
+		var value any
+		if err := json.Unmarshal([]byte(`{"servers":{"test":`+tc.server+`}}`), &value); err != nil {
+			t.Fatal(err)
+		}
+		if err := resolved.Validate(value); (err == nil) != tc.valid {
+			t.Errorf("%s: %v", tc.server, err)
+		}
 	}
 }

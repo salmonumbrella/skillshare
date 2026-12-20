@@ -124,6 +124,7 @@ Skillshare config. The schema is `schemas/mcp.schema.json` in the repository.
 |---|---|
 | `command` | Local executable; mutually exclusive with `url` |
 | `args` | List of literal arguments for a local executable |
+| `argsByAgent` | Stdio only: complete literal argument lists keyed by Agent ID. An override replaces `args` (including `[]` for no arguments); other Agents use `args`. Accounts inherit their Agent’s list. |
 | `env` | Local environment values: strings or `{fromEnv: VARIABLE}` |
 | `url` | HTTP(S) MCP endpoint; no embedded credentials or fragment |
 | `headers` | HTTP headers: strings or `{fromEnv: VARIABLE}` |

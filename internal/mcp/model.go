@@ -71,14 +71,15 @@ func (v Value) MarshalJSON() ([]byte, error) {
 
 // Server contains only settings that have explicit native adapter mappings.
 type Server struct {
-	Transport   string           `yaml:"transport,omitempty" json:"transport,omitempty"`
-	Command     string           `yaml:"command,omitempty" json:"command,omitempty"`
-	Args        []string         `yaml:"args,omitempty" json:"args,omitempty"`
-	URL         string           `yaml:"url,omitempty" json:"url,omitempty"`
-	Env         map[string]Value `yaml:"env,omitempty" json:"env,omitempty"`
-	Headers     map[string]Value `yaml:"headers,omitempty" json:"headers,omitempty"`
-	BearerToken *Value           `yaml:"bearerToken,omitempty" json:"bearerToken,omitempty"`
-	Targets     TargetList       `yaml:"targets,omitempty" json:"targets,omitzero"`
+	Transport   string              `yaml:"transport,omitempty" json:"transport,omitempty"`
+	Command     string              `yaml:"command,omitempty" json:"command,omitempty"`
+	Args        []string            `yaml:"args,omitempty" json:"args,omitempty"`
+	ArgsByAgent map[string][]string `yaml:"argsByAgent,omitempty" json:"argsByAgent,omitempty"`
+	URL         string              `yaml:"url,omitempty" json:"url,omitempty"`
+	Env         map[string]Value    `yaml:"env,omitempty" json:"env,omitempty"`
+	Headers     map[string]Value    `yaml:"headers,omitempty" json:"headers,omitempty"`
+	BearerToken *Value              `yaml:"bearerToken,omitempty" json:"bearerToken,omitempty"`
+	Targets     TargetList          `yaml:"targets,omitempty" json:"targets,omitzero"`
 	// Tools is which of the server's tools reach the model, translated per Agent.
 	Tools ToolPolicy `yaml:"tools,omitempty" json:"tools,omitzero"`
 	// PiOptions are Pi built-in fields Skillshare has no setting for, such as timeout.
@@ -112,6 +113,24 @@ func (s *Server) UnmarshalJSON(data []byte) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
+	}
+	if raw, ok := fields["argsByAgent"]; ok {
+		var lists map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &lists); err != nil || lists == nil {
+			return fmt.Errorf("argsByAgent must be a mapping of string lists")
+		}
+		for agent, value := range lists {
+			var items []json.RawMessage
+			if err := json.Unmarshal(value, &items); err != nil || items == nil {
+				return fmt.Errorf("argsByAgent.%s must be a list of strings", agent)
+			}
+			for _, item := range items {
+				var value string
+				if string(item) == "null" || json.Unmarshal(item, &value) != nil {
+					return fmt.Errorf("argsByAgent.%s must be a list of strings", agent)
+				}
+			}
+		}
 	}
 	for _, key := range legacyServerFields {
 		delete(fields, key)
@@ -383,11 +402,21 @@ func (s Server) Validate(name string) error {
 			return err
 		}
 	}
+	for agent, args := range s.ArgsByAgent {
+		if !validTarget(agent) || args == nil {
+			return fmt.Errorf("MCP %s: argsByAgent requires a known Agent and a list of strings: %s", name, agent)
+		}
+		for _, value := range args {
+			if hasInterpolation(value) {
+				return fmt.Errorf("MCP %s: argsByAgent.%s must contain portable literals", name, agent)
+			}
+		}
+	}
 	if s.Disabled {
 		if s.Global != nil {
 			return fmt.Errorf("MCP %s: global applies to a server Skillshare defines, not to a disabled entry", name)
 		}
-		if s.Command != "" || s.URL != "" || s.Transport != "" || s.BearerToken != nil || len(s.Args)+len(s.Env)+len(s.Headers) > 0 {
+		if s.Command != "" || s.URL != "" || s.Transport != "" || s.BearerToken != nil || s.ArgsByAgent != nil || len(s.Args)+len(s.Env)+len(s.Headers) > 0 {
 			return fmt.Errorf("MCP %s: disabled turns off a server the Agent already has; leave out its command, url and settings", name)
 		}
 		return validateTargets(s.Targets)
@@ -411,7 +440,7 @@ func (s Server) Validate(name string) error {
 				return fmt.Errorf("MCP %s: put credentials in environment-backed headers, not URL parameters", name)
 			}
 		}
-		if s.Transport == "stdio" || len(s.Args) > 0 || len(s.Env) > 0 {
+		if s.Transport == "stdio" || s.ArgsByAgent != nil || len(s.Args) > 0 || len(s.Env) > 0 {
 			return fmt.Errorf("MCP %s: remote servers cannot have stdio settings", name)
 		}
 	} else if s.Transport == "streamable-http" || len(s.Headers) > 0 || s.BearerToken != nil {

@@ -91,6 +91,7 @@ Add、edit、remove、import では、**Save and sync** または **Save only** 
 |---|---|
 | `command` | ローカル実行ファイル。`url` とは併用不可 |
 | `args` | ローカル実行ファイルのリテラルな引数のリスト |
+| `argsByAgent` | stdio のみ。Agent ID ごとのリテラル引数リストで `args` 全体を置き換えます。`[]` は引数なし、未指定の Agent は `args` を使い、アカウントは Agent の設定を継承します。 |
 | `env` | ローカルの環境変数値: 文字列または `{fromEnv: VARIABLE}` |
 | `url` | HTTP(S) の MCP エンドポイント。埋め込みの認証情報やフラグメントは不可 |
 | `headers` | HTTP ヘッダー: 文字列または `{fromEnv: VARIABLE}` |

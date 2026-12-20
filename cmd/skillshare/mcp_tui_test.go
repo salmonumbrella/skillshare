@@ -180,3 +180,13 @@ func TestMCPRemoveWizardCanStopManaging(t *testing.T) {
 		t.Fatalf("sync still plans %+v (%v)", p, err)
 	}
 }
+
+func TestMCPEditPreservesArgsByAgent(t *testing.T) {
+	original := mcp.Server{Command: "node", ArgsByAgent: map[string][]string{"kiro": {"kiro"}}}
+	if got := patchMCPServer(original, mcpOptions{command: []string{"node", "new"}}); got.ArgsByAgent["kiro"][0] != "kiro" {
+		t.Fatalf("lost override: %+v", got)
+	}
+	if got := patchMCPServer(original, mcpOptions{url: "https://example.com"}); got.ArgsByAgent != nil {
+		t.Fatalf("HTTP kept override: %+v", got)
+	}
+}

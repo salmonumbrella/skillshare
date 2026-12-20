@@ -95,6 +95,7 @@
         "transport": {"enum": ["stdio", "streamable-http"]},
         "command": {"type": "string", "minLength": 1},
         "args": {"type": "array", "items": {"type": "string"}},
+        "argsByAgent": {"type": "object", "propertyNames": {"enum": ["claude", "codex", "cursor", "vscode", "opencode", "kilocode", "grok", "antigravity", "amp", "claude-desktop", "cline", "copilot", "factory", "gemini", "goose", "hermes", "junie", "kiro", "lmstudio", "muse", "openclaw", "warp", "windsurf", "pi", "omp"]}, "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "Stdio only. Complete replacement for args by Agent; accounts inherit their Agent. An empty list replaces args with no arguments."},
         "url": {"type": "string", "pattern": "^https?://"},
         "env": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}},
         "headers": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}},
@@ -109,9 +110,9 @@
         "global": {"type": "boolean", "description": "Global config, mcp.servers only. false keeps the server out of the Agents' global files; it is written only to the mcp.projects folders that list it under use. Default true."}
       },
       "oneOf": [
-        {"required": ["disabled"], "not": {"anyOf": [{"required": ["global"]}, {"required": ["directTools"]}, {"required": ["tools"]}, {"required": ["options"]}, {"required": ["command"]}, {"required": ["url"]}, {"required": ["args"]}, {"required": ["env"]}, {"required": ["headers"]}, {"required": ["bearerToken"]}, {"required": ["transport"]}]}},
+        {"required": ["disabled"], "not": {"anyOf": [{"required": ["global"]}, {"required": ["directTools"]}, {"required": ["tools"]}, {"required": ["options"]}, {"required": ["command"]}, {"required": ["url"]}, {"required": ["args"]}, {"required": ["argsByAgent"]}, {"required": ["env"]}, {"required": ["headers"]}, {"required": ["bearerToken"]}, {"required": ["transport"]}]}},
         {"required": ["command"], "not": {"anyOf": [{"required": ["disabled"]}, {"required": ["url"]}, {"required": ["headers"]}, {"required": ["bearerToken"]}]}, "properties": {"transport": {"const": "stdio"}}},
-        {"required": ["url"], "not": {"anyOf": [{"required": ["disabled"]}, {"required": ["command"]}, {"required": ["args"]}, {"required": ["env"]}]}, "properties": {"transport": {"const": "streamable-http"}}}
+        {"required": ["url"], "not": {"anyOf": [{"required": ["disabled"]}, {"required": ["command"]}, {"required": ["args"]}, {"required": ["argsByAgent"]}, {"required": ["env"]}]}, "properties": {"transport": {"const": "streamable-http"}}}
       ]
     }
   }

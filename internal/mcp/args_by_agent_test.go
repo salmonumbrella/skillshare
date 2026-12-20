@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pelletier/go-toml/v2"
 	"gopkg.in/yaml.v3"
 )
 
@@ -39,13 +40,35 @@ func TestArgsByAgentSyncLifecycle(t *testing.T) {
 		}
 		return string(b)
 	}
+	checkArgs := func(codex, kiro []string) {
+		t.Helper()
+		var c struct {
+			Servers map[string]struct {
+				Args []string `toml:"args"`
+			} `toml:"mcp_servers"`
+		}
+		if err := toml.Unmarshal([]byte(read(".codex/config.toml")), &c); err != nil {
+			t.Fatal(err)
+		}
+		var k struct {
+			Servers map[string]struct {
+				Args []string `json:"args"`
+			} `json:"mcpServers"`
+		}
+		if err := json.Unmarshal([]byte(read(".kiro/settings/mcp.json")), &k); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := c.Servers["context-mode"]; !ok || !reflect.DeepEqual(got.Args, codex) {
+			t.Fatalf("codex server: %+v", c.Servers)
+		}
+		if got, ok := k.Servers["context-mode"]; !ok || len(got.Args) != len(kiro) || (len(kiro) > 0 && !reflect.DeepEqual(got.Args, kiro)) {
+			t.Fatalf("kiro server: %+v", k.Servers)
+		}
+	}
 	write(base + "      argsByAgent:\n        kiro: [server.mjs, --agent, kiro]\n")
 	apply()
 	codex := read(".codex/config.toml")
-	kiro := read(".kiro/settings/mcp.json")
-	if !strings.Contains(codex, "codex") || strings.Contains(codex, "kiro") || !strings.Contains(kiro, `"kiro"`) || !strings.Contains(kiro, `"context-mode"`) {
-		t.Fatalf("codex: %s\nkiro: %s", codex, kiro)
-	}
+	checkArgs([]string{"server.mjs", "--agent", "codex"}, []string{"server.mjs", "--agent", "kiro"})
 	for _, c := range apply().Changes {
 		if c.Action != "unchanged" {
 			t.Fatalf("not idempotent: %+v", c)
@@ -53,18 +76,14 @@ func TestArgsByAgentSyncLifecycle(t *testing.T) {
 	}
 	write(base + "      argsByAgent:\n        kiro: []\n")
 	apply()
-	if got := read(".kiro/settings/mcp.json"); strings.Contains(got, `"codex"`) || strings.Contains(got, `"kiro"`) {
-		t.Fatalf("empty override retained args: %s", got)
-	}
+	checkArgs([]string{"server.mjs", "--agent", "codex"}, []string{})
 
 	write(base)
 	apply()
 	if got := read(".codex/config.toml"); got != codex {
 		t.Fatalf("codex changed: %s", got)
 	}
-	if got := read(".kiro/settings/mcp.json"); !strings.Contains(got, `"codex"`) || strings.Contains(got, `"kiro"`) {
-		t.Fatalf("kiro did not revert: %s", got)
-	}
+	checkArgs([]string{"server.mjs", "--agent", "codex"}, []string{"server.mjs", "--agent", "codex"})
 }
 
 func TestArgsByAgentRenderAndValidate(t *testing.T) {
@@ -154,6 +173,10 @@ func TestArgsByAgentPins(t *testing.T) {
 	got := checkConfiguredPins(&Source{Targets: []string{"codex", "kiro"}}, "", "test", Server{Command: "npx", Args: []string{"safe@1.0.0"}, ArgsByAgent: map[string][]string{"kiro": {"unversioned"}, "codex": {"unversioned"}}})
 	if len(got) != 1 || got[0].Target != "codex" || got[0].Subject != "unversioned" {
 		t.Fatalf("findings: %+v", got)
+	}
+	got = checkConfiguredPins(&Source{Targets: []string{"codex", "kiro", "claude"}}, "", "test", Server{Command: "npx", Args: []string{"shared"}, ArgsByAgent: map[string][]string{"kiro": {"specific"}}})
+	if len(got) != 2 || got[0].Target != "" || got[0].Subject != "shared" || got[1].Target != "kiro" || got[1].Subject != "specific" {
+		t.Fatalf("shared and override findings: %+v", got)
 	}
 }
 

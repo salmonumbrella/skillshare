@@ -323,6 +323,9 @@ var exactNpmVersion = regexp.MustCompile(`^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[
 
 // checkConfiguredPins checks the argument lists that selected Agents receive.
 func checkConfiguredPins(source *Source, root, name string, server Server) []CheckFinding {
+	if len(server.ArgsByAgent) == 0 {
+		return checkPin(server)
+	}
 	var targets []string
 	switch {
 	case root != "":
@@ -338,19 +341,27 @@ func checkConfiguredPins(source *Source, root, name string, server Server) []Che
 	}
 	seen := map[string]bool{}
 	var out []CheckFinding
+	sharedChecked := false
 	for _, target := range targets {
 		agent := target
 		if account, ok := source.Accounts[target]; ok {
 			agent = account.Agent
 		}
 		copy := server
+		findingTarget := target
 		if args, ok := server.ArgsByAgent[agent]; ok {
 			copy.Args = args
+		} else {
+			if sharedChecked {
+				continue
+			}
+			sharedChecked = true
+			findingTarget = ""
 		}
 		for _, f := range checkPin(copy) {
 			key := f.Check + "\x00" + f.Subject + "\x00" + f.Message
 			if !seen[key] {
-				f.Target = target
+				f.Target = findingTarget
 				out = append(out, f)
 				seen[key] = true
 			}

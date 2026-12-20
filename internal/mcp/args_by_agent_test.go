@@ -151,12 +151,12 @@ func TestArgsByAgentSourceTypesAndRoundTrip(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"command":"node","argsByAgent":{"kiro":[]}}`), &server); err != nil {
 		t.Fatal(err)
 	}
-	data, err := yaml.Marshal(server)
+	data, err := yaml.Marshal(map[string]Server{"test": server})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var node yaml.Node
-	if err := yaml.Unmarshal(append([]byte("test:\n"), indentYAML(data)...), &node); err != nil {
+	if err := yaml.Unmarshal(data, &node); err != nil {
 		t.Fatal(err)
 	}
 	got, err := ParseServers(&node)
@@ -177,10 +177,6 @@ func TestArgsByAgentYAMLLiteralParity(t *testing.T) {
 	if !reflect.DeepEqual(got["test"].Args, []string{"123", "2020-01-01", "true"}) || !reflect.DeepEqual(got["test"].Args, got["test"].ArgsByAgent["kiro"]) {
 		t.Fatalf("unexpected args: %+v", got["test"])
 	}
-}
-
-func indentYAML(data []byte) []byte {
-	return []byte("  " + strings.ReplaceAll(strings.TrimSuffix(string(data), "\n"), "\n", "\n  ") + "\n")
 }
 
 func TestArgsByAgentPins(t *testing.T) {

@@ -138,6 +138,7 @@ mcp:
 | Field | Meaning |
 |---|---|
 | `command`, `args`, `env` | Local stdio server. `env` values are strings or `{fromEnv: VARIABLE}` |
+| `argsByAgent` | Stdio only: complete literal argument lists keyed by Agent ID. Each replaces `args`; `[]` means no arguments. Unspecified Agents use `args`, and accounts inherit their Agent’s list. |
 | `url`, `headers`, `bearerToken` | Streamable HTTP server. `bearerToken` is `{fromEnv: VARIABLE}` and cannot coexist with an Authorization header |
 | `transport` | Optional `stdio` or `streamable-http`; inferred when omitted. Legacy SSE is not supported |
 | `targets` | Receiving clients for this server. `[]` keeps it in Skillshare only |

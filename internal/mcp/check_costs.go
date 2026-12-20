@@ -196,7 +196,9 @@ func (s *Service) ToolCosts() (*ToolCostReport, error) {
 			continue
 		}
 		server := ToolCostServer{Name: c.Name, Project: project}
-		if cost, ok := costs.Servers[s.costScope(project)][c.Name]; ok {
+		definition := (checkKey{project, c.Name}).server(source)
+		args, overridden := definition.ArgsByAgent[g.Agent]
+		if cost, ok := costs.Servers[s.costScope(project)][c.Name]; ok && (!overridden || slices.Equal(args, definition.Args)) {
 			checked := cost.Checked
 			server.Tools, server.Tokens, server.Checked = cost.Tools, cost.Tokens, &checked
 		}

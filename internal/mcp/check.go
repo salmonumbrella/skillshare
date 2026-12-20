@@ -136,7 +136,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		result.Findings = append(result.Findings, checkEnv(server, opts.LookupEnv)...)
 		if !server.Disabled {
 			result.Findings = append(result.Findings, checkLaunch(server, opts)...)
-			result.Findings = append(result.Findings, checkPin(server)...)
+			result.Findings = append(result.Findings, checkConfiguredPins(source, k.root, k.name, server)...)
 		}
 		result.Findings = append(result.Findings, preflight[k]...)
 		result.Findings = append(result.Findings, checkToolPolicy(source, k.root, k.name, server)...)
@@ -320,6 +320,55 @@ var (
 
 // exactNpmVersion is a pinned npm version: exact semver, not a dist-tag or range (as Pi pins).
 var exactNpmVersion = regexp.MustCompile(`^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
+
+// checkConfiguredPins checks the argument lists that selected Agents receive.
+func checkConfiguredPins(source *Source, root, name string, server Server) []CheckFinding {
+	if len(server.ArgsByAgent) == 0 {
+		return checkPin(server)
+	}
+	var targets []string
+	switch {
+	case root != "":
+		targets = server.Targets.orDefault(source.Projects[root].defaults(source))
+	case server.Shared():
+		targets = source.SharedTargets(name)
+	default:
+		targets = server.Targets.orDefault(source.Targets)
+	}
+	// Preserve the existing check for a server kept only in Skillshare.
+	if len(targets) == 0 {
+		return checkPin(server)
+	}
+	seen := map[string]bool{}
+	var out []CheckFinding
+	sharedChecked := false
+	for _, target := range targets {
+		agent := target
+		if account, ok := source.Accounts[target]; ok {
+			agent = account.Agent
+		}
+		copy := server
+		findingTarget := target
+		if args, ok := server.ArgsByAgent[agent]; ok {
+			copy.Args = args
+		} else {
+			if sharedChecked {
+				continue
+			}
+			sharedChecked = true
+			findingTarget = ""
+		}
+		for _, f := range checkPin(copy) {
+			key := findingTarget + "\x00" + f.Check + "\x00" + f.Subject + "\x00" + f.Message
+			if !seen[key] {
+				f.Target = findingTarget
+				out = append(out, f)
+				seen[key] = true
+			}
+		}
+	}
+	return out
+}
 
 // checkPin warns when a stdio server's launcher fetches code at every start without a pinned
 // version. It reads only command and args; a launcher it does not know yields nothing.

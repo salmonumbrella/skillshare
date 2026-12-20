@@ -494,3 +494,17 @@ func TestProbeDraftTimesOut(t *testing.T) {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 }
+
+func TestLiveFindingExplainsAgentArguments(t *testing.T) {
+	server := Server{Command: "/nonexistent/skillshare-test", Args: []string{"shared"}, ArgsByAgent: map[string][]string{"kiro": {"different"}}}
+	source := &Source{Servers: map[string]Server{"fake": server}}
+	report := &CheckReport{Servers: []CheckServer{{Name: "fake"}}}
+	s := &Service{}
+	s.checkLive(source, report, liveCheck(time.Second, nil))
+	for _, f := range report.Servers[0].Findings {
+		if f.Check == "live" && strings.Contains(f.Message, "shared") && strings.Contains(f.Message, "agent") {
+			return
+		}
+	}
+	t.Fatalf("missing shared argument scope: %+v", report.Servers[0].Findings)
+}

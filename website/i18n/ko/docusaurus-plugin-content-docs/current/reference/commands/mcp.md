@@ -119,6 +119,7 @@ source가 한 번 저장되기 전에 검증되며, 이후의 네이티브 파�
 |---|---|
 | `command` | 로컬 실행 파일; `url`과 함께 사용 불가 |
 | `args` | 로컬 실행 파일용 리터럴 인자 목록 |
+| `argsByAgent` | stdio 전용. Agent ID별 리터럴 인자 목록으로 `args` 전체를 대체합니다. `[]`는 인자 없음이며, 미지정 Agent는 `args`를 사용하고 계정은 Agent 설정을 상속합니다. |
 | `env` | 로컬 환경 값: 문자열 또는 `{fromEnv: VARIABLE}` |
 | `url` | HTTP(S) MCP 엔드포인트; 자격 증명이나 fragment 포함 불가 |
 | `headers` | HTTP 헤더: 문자열 또는 `{fromEnv: VARIABLE}` |
@@ -929,6 +930,8 @@ error가 있는 서버나 비활성화된 항목에는 접속하지 않으며, `
 ### 도구 토큰 세기 {#count-tool-tokens}
 
 Agent는 어떤 도구를 호출하기 전에 모든 도구의 이름, description, 입력 스키마를 모델의 context에 불러옵니다. `--live`는 [`analyze`](/docs/reference/commands/analyze)와 같은 추정기로 서버별 비용을 추정합니다: 토큰 하나당 ASCII 문자 약 4개, 또는 전각 문자 하나입니다. info 줄에 `~4810 tokens`로 표시되고, `--json`에서는 `live.toolTokens`로 나옵니다. 보고서 뒤에 텍스트 출력은 각 MCP target이 불러오는 양의 합계도 보여 주며, 요약과 예산 경고는 [`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions)와 같습니다.
+
+Live 검사는 공유 `args` 목록만 사용합니다. 다른 `argsByAgent` 목록은 프로브하지 않습니다. 도구 변경 기준은 공유 목록을 나타냅니다. 실제 인자가 공유 목록과 다른 대상은 집계되지 않음으로 표시됩니다. 목록이 같은 대상은 공유 집계 값을 사용합니다.
 
 프로브에 성공할 때마다 도구 수, 토큰 수, 검사 시각이 범위와 서버 이름별로 state 디렉터리의 `mcp/tool-costs.json`에 저장되며, `tool-pins.json` 옆에 놓입니다. 이 파일은 캐시이고 다음 live 검사가 다시 쓰며, 읽을 수 없는 파일은 빈 것으로 취급합니다. [`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions), `sync`, 대시보드의 **Context** 페이지는 이 값을 MCP target별로 합산하고 [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget)를 넘으면 경고하며, 서버는 시작하지 않습니다. 어떤 live 검사로도 집계되지 않은 서버는 집계되지 않음으로 표시됩니다. `--live` 없이는 `mcp check`가 이 값을 읽지도 쓰지도 않습니다. 편집한 서버는 다음 live 검사 전까지 같은 이름의 값을 그대로 유지합니다.
 

@@ -152,3 +152,54 @@ func TestToolCostsProjectThatOnlyTurnsAServerOff(t *testing.T) {
 		t.Fatalf("totals = %v, want %v", totals, want)
 	}
 }
+
+func TestToolCostsAgentArguments(t *testing.T) {
+	s, tmp := projectsService(t, `targets:
+  claude-work: {agent: claude, config_dir: $TMP/account}
+mcp:
+  targets: [claude, claude-work, cursor]
+  servers:
+    fake:
+      command: fake-server
+      args: [shared]
+      argsByAgent:
+        claude: [different]
+        cursor: [shared]
+  projects:
+    $TMP/web:
+      servers:
+        local:
+          command: local-server
+          args: [shared]
+          argsByAgent:
+            claude: [different]
+            cursor: [shared]
+`)
+	web := filepath.Join(tmp, "web")
+	cost := ToolCost{Tools: 2, Tokens: 20, Checked: time.Now()}
+	if err := writeJSONFile(s.toolCostsPath(), toolCostFile{Version: 1, Servers: map[string]map[string]ToolCost{"": {"fake": cost}, web: {"local": cost}}}); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.ToolCosts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Groups) < 3 {
+		t.Fatalf("missing groups: %+v", report.Groups)
+	}
+	seenProject := false
+	for _, g := range report.Groups {
+		if g.Root == web {
+			seenProject = true
+		}
+		for _, server := range g.Servers {
+			want := g.Agent == "cursor"
+			if (server.Checked != nil) != want {
+				t.Errorf("%s %s %s: measured=%v, want %v", g.Root, g.Target, server.Name, server.Checked != nil, want)
+			}
+		}
+	}
+	if !seenProject {
+		t.Fatal("project groups missing")
+	}
+}

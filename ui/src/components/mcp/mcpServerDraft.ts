@@ -43,6 +43,7 @@ export interface ServerDraft {
   /** Kept as saved so an edit never drops it; empty parts are left out when saving. */
   tools: MCPToolPolicy;
   command: string;
+  argsByAgent?: Record<string, string[]>;
   env: EnvRow[];
   headers: EnvRow[];
   url: string;
@@ -71,6 +72,7 @@ export function initialServerDraft(
       ]),
     ),
     tools: server?.tools ?? {},
+    argsByAgent: server?.argsByAgent,
     command: server?.command ? joinCommand([server.command, ...(server.args ?? [])]) : '',
     env: envRows(server?.env),
     headers: envRows(server?.headers),

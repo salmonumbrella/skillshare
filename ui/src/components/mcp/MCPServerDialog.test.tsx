@@ -92,6 +92,29 @@ describe('MCP server dialog', () => {
     });
   });
 
+  it('keeps Agent arguments on a stdio edit and clears them for HTTP', async () => {
+    const user = userEvent.setup();
+    const server = { command: 'node', args: ['shared'], argsByAgent: { kiro: [] } };
+    const view = renderDialog({ initial: { name: 'docs', server } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith({ name: 'docs', server, replace: true }),
+    );
+    view.unmount();
+    vi.mocked(mcpApi.save).mockClear();
+    renderDialog({ initial: { name: 'docs', server } });
+    await user.clear(screen.getByLabelText('Command or URL'));
+    await user.type(screen.getByLabelText('Command or URL'), 'https://docs.example/mcp');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mcpApi.save).toHaveBeenCalledWith({
+        name: 'docs',
+        server: { url: 'https://docs.example/mcp' },
+        replace: true,
+      }),
+    );
+  });
+
   it('serves every enabled skill from the Skillshare tab, with no command to type', async () => {
     const user = userEvent.setup();
     renderDialog({ serve: true });
@@ -112,7 +135,12 @@ describe('MCP server dialog', () => {
       {
         roots: ['/work/web'],
         name: 'docs',
-        server: { command: 'npx', args: ['docs'], env: { DOCS_TOKEN: { fromEnv: 'DOCS_TOKEN' } } },
+        server: {
+          command: 'npx',
+          args: ['docs'],
+          argsByAgent: { kiro: [] },
+          env: { DOCS_TOKEN: { fromEnv: 'DOCS_TOKEN' } },
+        },
       },
     ];
     renderDialog({ project: '/work/app', copy: true, copyFrom, onMode: vi.fn() });
@@ -123,7 +151,12 @@ describe('MCP server dialog', () => {
       expect(mcpApi.save).toHaveBeenCalledWith({
         project: '/work/app',
         name: 'docs',
-        server: { command: 'npx', args: ['docs'], env: { DOCS_TOKEN: { fromEnv: 'DOCS_TOKEN' } } },
+        server: {
+          command: 'npx',
+          args: ['docs'],
+          argsByAgent: { kiro: [] },
+          env: { DOCS_TOKEN: { fromEnv: 'DOCS_TOKEN' } },
+        },
         replace: false,
       }),
     );

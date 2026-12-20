@@ -55,6 +55,7 @@ export interface MCPToolPolicy {
 export interface MCPServer {
   command?: string;
   args?: string[];
+  argsByAgent?: Record<string, string[]>;
   url?: string;
   transport?: 'stdio' | 'streamable-http';
   targets?: string[];

@@ -120,6 +120,7 @@ Skillshare 配置中。schema 是仓库中的 `schemas/mcp.schema.json`。
 |---|---|
 | `command` | 本地可执行文件；与 `url` 互斥 |
 | `args` | 本地可执行文件的字面参数列表 |
+| `argsByAgent` | 仅限 stdio：按 Agent ID 设置完整的字面参数列表，替换 `args`。`[]` 表示无参数；未指定的 Agent 使用 `args`，账户继承其 Agent 的列表。 |
 | `env` | 本地环境变量值：字符串或 `{fromEnv: VARIABLE}` |
 | `url` | HTTP(S) MCP 端点；不能包含内嵌凭据或 fragment |
 | `headers` | HTTP header：字符串或 `{fromEnv: VARIABLE}` |
@@ -900,6 +901,8 @@ skillshare mcp check docs --live --timeout 30s --json
 ### 统计工具 token {#count-tool-tokens}
 
 Agent 在调用任何工具之前，就会把每个工具的名称、描述和输入 schema 载入模型的上下文。`--live` 用与 [`analyze`](/docs/reference/commands/analyze) 相同的估算方式，按 server 估算这项成本：约 4 个 ASCII 字符，或一个宽字符，算一个 token。info 行会显示它（`~4810 tokens`），`--json` 中则是 `live.toolTokens`。报告之后，文本输出还会加总每个 MCP target 载入的量，摘要和预算警告与 [`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions) 相同。
+
+实时检查只使用共享的 `args` 列表，不会探测不同的 `argsByAgent` 列表。工具变更基准描述的是共享列表。实际参数与共享列表不同的目标会显示为未统计，列表相同的目标则沿用共享的统计值。
 
 每次成功的探测，都会把工具数量、token 数和检查时间，按范围和 server 名称保存到 state 目录的 `mcp/tool-costs.json`，与 `tool-pins.json` 放在一起。它是缓存，下一次 live 检查会重写它；无法读取的文件按空文件处理。[`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions)、`sync` 和仪表盘的 **Context** 页面会按 MCP target 把这些数值加总，并在超过 [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget) 时警告；它们不会启动任何 server。没有被任何 live 检查统计过的 server 显示为未统计。不带 `--live` 时，`mcp check` 既不读取也不写入这些数值。编辑过的 server 会沿用同名的数值，直到下一次 live 检查。
 

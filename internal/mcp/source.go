@@ -280,7 +280,7 @@ func LoadSource(configPath string) (*Source, error) {
 		}
 		note(migrateServers(servers, global), "", s.Path != path)
 		if s.Servers, err = ParseServers(servers); err != nil {
-			return nil, fmt.Errorf("invalid MCP server fields: use command/args/env or url/headers/bearerToken and optional targets/transport/tools/options/piOptions, or disabled with targets")
+			return nil, fmt.Errorf("invalid MCP server fields: use command/args/argsByAgent/env or url/headers/bearerToken and optional targets/transport/tools/options/piOptions, or disabled with targets")
 		}
 	}
 	for name, server := range s.Servers {
@@ -631,9 +631,39 @@ func ReferenceWarning(configPath, target string) string {
 	return fmt.Sprintf("%s %s %s; remove it there too or the next mcp sync fails", strings.Join(places, ", "), names, target)
 }
 
+// validateArgsByAgentNodes rejects nulls before typed decoding drops them.
+func validateArgsByAgentNodes(servers *yaml.Node) error {
+	servers = deref(servers)
+	if servers == nil {
+		return nil
+	}
+	servers = mapping(servers)
+	if servers.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 1; i < len(servers.Content); i += 2 {
+		// Decode into untyped values to retain nulls and resolve YAML merges.
+		var fields map[string]any
+		if err := servers.Content[i].Decode(&fields); err != nil {
+			return err
+		}
+		value, exists := fields["argsByAgent"]
+		if !exists {
+			continue
+		}
+		if err := rejectArgsByAgentNulls(value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ParseServers decodes a servers mapping strictly, after migrateServers has taken out what
 // 0.23.0 retired. It does not validate the servers.
 func ParseServers(node *yaml.Node) (map[string]Server, error) {
+	if err := validateArgsByAgentNodes(node); err != nil {
+		return nil, err
+	}
 	data, err := yaml.Marshal(expandAliases(node))
 	if err != nil {
 		return nil, err
@@ -690,6 +720,9 @@ func ParseProjects(node *yaml.Node) (map[string]Project, error) {
 	if projects := mapping(&copied); projects.Kind == yaml.MappingNode {
 		for i := 0; i+1 < len(projects.Content); i += 2 {
 			drop(projects.Content[i+1], "directTools")
+			if err := validateArgsByAgentNodes(field(projects.Content[i+1], "servers")); err != nil {
+				return nil, err
+			}
 			migrateServers(field(projects.Content[i+1], "servers"), migration{})
 		}
 	}

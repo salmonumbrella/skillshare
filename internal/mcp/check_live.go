@@ -71,6 +71,12 @@ func (s *Service) checkLive(source *Source, report *CheckReport, opts CheckOptio
 			result.Findings = append(result.Findings, CheckFinding{Level: "info", Check: "live", Message: reason})
 			continue
 		}
+		for _, args := range server.ArgsByAgent {
+			if !slices.Equal(args, server.Args) {
+				result.Findings = append(result.Findings, CheckFinding{Level: "info", Check: "live", Message: "live probe uses shared args only; differing agent arguments are not probed"})
+				break
+			}
+		}
 		// A shared server is checked once, so it starts where the first project that uses it would.
 		dir := result.Project
 		if users := source.Users(result.Name); dir == "" && server.Shared() && len(users) > 0 {

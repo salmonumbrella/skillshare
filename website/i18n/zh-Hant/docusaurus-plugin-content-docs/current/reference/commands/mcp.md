@@ -873,6 +873,8 @@ dashboard 的 **檢查** 按鈕只執行靜態檢查。dashboard 只在一個地
 
 Agent 在呼叫任何工具之前，就會把每個工具的名稱、描述與輸入 schema 載入模型的 context。`--live` 會依 server 估算這項成本，使用與 [`analyze`](/docs/reference/commands/analyze) 相同的估算方式：約每 4 個 ASCII 字元，或每個寬字元，算一個 token。info 訊息會顯示它（`~4810 tokens`），`--json` 則以 `live.toolTokens` 提供。報告之後，文字輸出還會加總每個 MCP target 載入的量，摘要與預算警告和 [`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions) 相同。
 
+即時檢查只使用共用的 `args` 列表，不會探測不同的 `argsByAgent` 列表。工具變更基準描述的是共用列表。實際參數與共用列表不同的目標會顯示為未計算，列表相同的目標則沿用共用的計數。
+
 每次成功的探測，都會把工具數量、tokens 與檢查時間，依範圍與 server 名稱存進 state 目錄的 `mcp/tool-costs.json`，與 `tool-pins.json` 放在一起。它是快取，下一次即時檢查會重寫；無法讀取的檔案視為空。[`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions)、`sync` 與 dashboard 的 **Context** 頁面會依 MCP target 加總這些數字，超過 [`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget) 時發出警告；它們不會啟動任何 server。尚未被即時檢查計算過的 server 會顯示為未計算。沒有 `--live` 時，`mcp check` 既不讀取也不寫入這些數字。編輯過的 server 會沿用同名的數字，直到下一次即時檢查。
 
 ### 釘選工具定義 {#pin-tool-definitions}

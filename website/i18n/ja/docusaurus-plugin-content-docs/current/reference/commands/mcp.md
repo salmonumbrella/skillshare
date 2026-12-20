@@ -803,6 +803,8 @@ error になります。
 
 Agent は、ツールを呼び出す前にすべてのツールの名前、説明、入力スキーマをモデルのコンテキストに読み込みます。`--live` はそのコストをサーバーごとに、[`analyze`](/docs/reference/commands/analyze) と同じ見積もり方式（ASCII 約 4 文字、または全角文字 1 文字で 1 トークン）で推定します。info 行にそれが表示され（`~4810 tokens`）、`--json` では `live.toolTokens` に入ります。レポートの後、テキスト出力では各 MCP Target が読み込む合計も表示され、要約と予算の警告は [`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions) と同じです。
 
+ライブチェックは共有の `args` リストのみを使います。異なる `argsByAgent` リストはプローブしません。ツール変更のベースラインは共有リストを表します。有効な引数が共有リストと異なるターゲットは未カウントと表示されます。同じリストのターゲットは共有のカウントを使います。
+
 プローブが成功するたびに、ツール数、トークン数、チェック時刻が、スコープとサーバー名ごとに state ディレクトリの `mcp/tool-costs.json` に保存されます。`tool-pins.json` の隣のファイルです。これはキャッシュで、次のライブチェックが書き直し、読めないファイルは空として扱われます。[`analyze`](/docs/reference/commands/analyze#mcp-tool-definitions)、`sync`、ダッシュボードの **Context** ページはこの数を MCP Target ごとに合計し、[`context_budget.warn_mcp_tool_tokens`](/docs/reference/targets/configuration#context_budget) を超えると警告します。これらはサーバーを起動しません。ライブチェックがまだ数えていないサーバーは「未カウント」と表示されます。`--live` なしでは、`mcp check` はこの数を読むことも書くこともありません。編集したサーバーは、次のライブチェックまで同じ名前の数を使い続けます。
 
 ### ツール定義を固定する {#pin-tool-definitions}

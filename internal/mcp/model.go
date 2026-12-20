@@ -125,8 +125,7 @@ func (s *Server) UnmarshalJSON(data []byte) error {
 				return fmt.Errorf("argsByAgent.%s must be a list of strings", agent)
 			}
 			for _, item := range items {
-				var value string
-				if string(item) == "null" || json.Unmarshal(item, &value) != nil {
+				if string(item) == "null" {
 					return fmt.Errorf("argsByAgent.%s must be a list of strings", agent)
 				}
 			}

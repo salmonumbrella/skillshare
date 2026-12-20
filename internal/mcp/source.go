@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -661,7 +662,9 @@ func validateArgsByAgentNodes(servers *yaml.Node) error {
 				return fmt.Errorf("argsByAgent values must be lists of strings")
 			}
 			for _, item := range items {
-				if _, ok := item.(string); !ok {
+				switch item.(type) {
+				case string, time.Time:
+				default:
 					return fmt.Errorf("argsByAgent values must be lists of strings")
 				}
 			}

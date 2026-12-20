@@ -165,13 +165,27 @@ func TestArgsByAgentSourceTypesAndRoundTrip(t *testing.T) {
 	}
 }
 
+func TestArgsByAgentYAMLDateLiteral(t *testing.T) {
+	var node yaml.Node
+	if err := yaml.Unmarshal([]byte("test: {command: node, args: [2020-01-01], argsByAgent: {kiro: [2020-01-01]}}"), &node); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParseServers(&node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["test"].Args[0] != "2020-01-01" || got["test"].ArgsByAgent["kiro"][0] != "2020-01-01" {
+		t.Fatalf("unexpected args: %+v", got["test"])
+	}
+}
+
 func indentYAML(data []byte) []byte {
 	return []byte("  " + strings.ReplaceAll(strings.TrimSuffix(string(data), "\n"), "\n", "\n  ") + "\n")
 }
 
 func TestArgsByAgentPins(t *testing.T) {
 	got := checkConfiguredPins(&Source{Targets: []string{"codex", "kiro"}}, "", "test", Server{Command: "npx", Args: []string{"safe@1.0.0"}, ArgsByAgent: map[string][]string{"kiro": {"unversioned"}, "codex": {"unversioned"}}})
-	if len(got) != 1 || got[0].Target != "codex" || got[0].Subject != "unversioned" {
+	if len(got) != 2 || got[0].Target != "codex" || got[1].Target != "kiro" || got[0].Subject != "unversioned" || got[1].Subject != "unversioned" {
 		t.Fatalf("findings: %+v", got)
 	}
 	got = checkConfiguredPins(&Source{Targets: []string{"codex", "kiro", "claude"}}, "", "test", Server{Command: "npx", Args: []string{"shared"}, ArgsByAgent: map[string][]string{"kiro": {"specific"}}})

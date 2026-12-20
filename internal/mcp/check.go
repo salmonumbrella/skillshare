@@ -359,7 +359,7 @@ func checkConfiguredPins(source *Source, root, name string, server Server) []Che
 			findingTarget = ""
 		}
 		for _, f := range checkPin(copy) {
-			key := f.Check + "\x00" + f.Subject + "\x00" + f.Message
+			key := findingTarget + "\x00" + f.Check + "\x00" + f.Subject + "\x00" + f.Message
 			if !seen[key] {
 				f.Target = findingTarget
 				out = append(out, f)

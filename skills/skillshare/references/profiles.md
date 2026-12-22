@@ -33,7 +33,7 @@ profiles:
 - A base with no `skills` key, itself or in its own bases, adds nothing. If all bases are silent, own `include` is the whole selection; with no `include` key, start from all skills. A base with `skills: {}` is not silent; it selects nothing.
 - `exclude` needs no `include` key.
 - A missing, unusable or cyclic base makes the child unusable; `profile show` gives the reason. Fix the YAML, or switch away if it is active.
-- Rename updates every `extends`. Delete refuses while others extend the profile and names them.
+- Rename updates every `extends`. Delete lists any usable profiles that extend the profile and refuses deletion if there are any.
 - `profile show` prints `skill (from base)` for inherited skills; JSON rows have `extends` and `origins`.
 
 ## Editing and switching

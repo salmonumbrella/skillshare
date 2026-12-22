@@ -236,6 +236,16 @@ func TestMutate_SkillsPreserveYAMLAndBatchResults(t *testing.T) {
 }
 
 func TestMutateDeletesUnusableProfile(t *testing.T) {
+	for _, name := range []string{"self", "left", "right"} {
+		n := section(t, `profiles:
+  self: {extends: [self]}
+  left: {extends: [right]}
+  right: {extends: [left]}
+`)
+		if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: name}); err != nil {
+			t.Errorf("delete %s: %v", name, err)
+		}
+	}
 	var original yaml.Node
 	if err := yaml.Unmarshal([]byte(`broken:
   skills:

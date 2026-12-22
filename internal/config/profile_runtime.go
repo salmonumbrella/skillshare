@@ -1,6 +1,7 @@
 package config
 
 import (
+	"gopkg.in/yaml.v3"
 	"maps"
 	"os"
 	"path/filepath"
@@ -101,4 +102,25 @@ func ProfileConfigured(configPath string, profilesPresent bool) (bool, error) {
 		return false, nil
 	}
 	return true, err
+}
+
+func init() {
+	profile.Lookup = func(path, kind string) (func(string) bool, error) {
+		statePath, _, err := ProfilePaths(path)
+		if err != nil {
+			return nil, err
+		}
+		state, err := profile.ReadState(statePath)
+		var doc struct {
+			Profiles yaml.Node `yaml:"profiles"`
+		}
+		if err == nil && state.Active != "" {
+			var data []byte
+			data, err = os.ReadFile(path)
+			if err == nil {
+				err = yaml.Unmarshal(data, &doc)
+			}
+		}
+		return profile.Resolve(profile.Parse(&doc.Profiles), state, path, err).Filter(kind)
+	}
 }

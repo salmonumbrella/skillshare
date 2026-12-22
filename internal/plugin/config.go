@@ -339,3 +339,25 @@ func (s *Service) save(d *document) error {
 	}
 	return err
 }
+
+// ProfilePackages reads shared declarations without loading or migrating receipts.
+func ProfilePackages(raw []byte, accounts map[string]string) (names, retained []string, err error) {
+	d, err := decodeDocument(raw, accounts)
+	if err != nil {
+		return nil, nil, err
+	}
+	for name, p := range d.intent {
+		names = append(names, name)
+		for target, b := range p.Bindings {
+			agent := target
+			if accounts[target] != "" {
+				agent = accounts[target]
+			}
+			if keepImported(agent, b.Source) {
+				retained = append(retained, name+"/"+target)
+			}
+		}
+	}
+	slices.Sort(retained)
+	return names, retained, nil
+}

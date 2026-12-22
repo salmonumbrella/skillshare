@@ -62,6 +62,7 @@ type Target struct {
 }
 
 type Result struct {
+	NextSync       string              `json:"-"`
 	Profile        *Info               `json:"-"`
 	Selection      Selection           `json:"profile"`
 	Complete       bool                `json:"complete"`
@@ -212,6 +213,16 @@ func Apply(ctx context.Context, req Request) (out Result, retErr error) {
 	out.Selection = Selection{Previous: v.State.Active, Active: v.State.Active, Pending: v.State.Pending}
 	previous := v.State.Active
 	candidate := v.Candidate(req.Name)
+	for _, name := range []string{previous, req.Name} {
+		d := v.Catalog.Definitions[name]
+		if d.Restricts("plugins") {
+			out.NextSync = "skillshare sync --all --plugins"
+			break
+		}
+		if d.Restricts("mcp") || d.Restricts("hooks") {
+			out.NextSync = "skillshare sync --all"
+		}
+	}
 	if err := candidate.ActiveProfileError(); err != nil {
 		return out, err
 	}

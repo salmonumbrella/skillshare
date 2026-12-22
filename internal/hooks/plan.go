@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"skillshare/internal/profile"
 	"slices"
 	"strings"
 
@@ -125,6 +126,7 @@ type wantFile struct {
 }
 
 type desired struct {
+	selected   *[]string
 	git        map[string]gitWant
 	gitSkipped map[string]bool
 	elements   map[string][]wantElement // by path
@@ -174,7 +176,18 @@ func (s *Service) render(source *Source) (*desired, error) {
 	if s.ProjectRoot != "" && len(source.Projects) > 0 {
 		return nil, fmt.Errorf("hooks.projects belongs in the global config")
 	}
-	if err := s.renderScope(d, "", source.renderable("", source.Entries)); err != nil {
+	entries := source.Entries
+	selected, err := profile.Lookup(source.ConfigPath, "hooks")
+	if err != nil {
+		return nil, err
+	}
+	if selected != nil {
+		entries = maps.Clone(entries)
+		maps.DeleteFunc(entries, func(name string, _ Entry) bool { return !selected(name) })
+		names := sortedKeys(entries)
+		d.selected = &names
+	}
+	if err := s.renderScope(d, "", source.renderable("", entries)); err != nil {
 		return nil, err
 	}
 	for _, root := range sortedKeys(source.Projects) {
@@ -627,7 +640,8 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		Replace      []string
 		Adopt        []string
 		AdoptSources map[string]string
-	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources})
+		Selected     *[]string `json:",omitempty"`
+	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources, d.selected})
 	revision := digest(source.bytes) + digest(stateBytes) + digest(proposal)
 	owned, _ := json.Marshal(state)
 	fingerprint := digest(proposal) + digest(owned)

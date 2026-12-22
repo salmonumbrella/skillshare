@@ -109,24 +109,27 @@ func profileUse(scope profileapply.Scope, o profileOptions) error {
 	if o.dryRun {
 		ui.DryRun()
 	}
-	if o.noSync || out.Selection.Pending {
+	if err == nil && !o.dryRun && out.NextSync != "" {
+		ui.Next(out.NextSync, "apply the profile switch")
+	} else if o.noSync || out.Selection.Pending {
 		ui.Next("skillshare sync", "apply the pending profile switch")
 	}
 	return err
 }
 
 type profileRow struct {
-	Extends       []string                `json:"extends"`
-	Origins       map[string]string       `json:"origins"`
-	Name          string                  `json:"name"`
-	Description   string                  `json:"description"`
-	Skills        *profile.SkillSelection `json:"skills"`
-	Selected      []string                `json:"selected"`
-	Unmatched     []string                `json:"unmatched"`
-	InertExcludes []string                `json:"inert_excludes,omitempty"`
-	Usable        bool                    `json:"usable"`
-	Reason        string                  `json:"reason,omitempty"`
-	Targets       map[string]int          `json:"targets,omitempty"`
+	Kinds         map[string]profileapply.KindPreview `json:"kinds,omitempty"`
+	Extends       []string                            `json:"extends"`
+	Origins       map[string]string                   `json:"origins"`
+	Name          string                              `json:"name"`
+	Description   string                              `json:"description"`
+	Skills        *profile.SkillSelection             `json:"skills"`
+	Selected      []string                            `json:"selected"`
+	Unmatched     []string                            `json:"unmatched"`
+	InertExcludes []string                            `json:"inert_excludes,omitempty"`
+	Usable        bool                                `json:"usable"`
+	Reason        string                              `json:"reason,omitempty"`
+	Targets       map[string]int                      `json:"targets,omitempty"`
 }
 
 func profileRead(scope profileapply.Scope, o profileOptions) error {
@@ -158,6 +161,7 @@ func profileRead(scope profileapply.Scope, o profileOptions) error {
 		p, _ := profile.Preview(d, names)
 		row := profileRow{Name: key, Extends: append([]string{}, d.Extends...), Origins: p.Origins, Description: d.Description, Skills: d.Skills, Selected: p.Selected, Unmatched: p.Unmatched, InertExcludes: p.InertExcludes, Usable: d.Usable, Reason: d.Reason}
 		if o.action == "show" && d.Usable {
+			row.Kinds = v.KindPreviews(d)
 			row.Targets, err = v.Candidate(key).TargetCounts(discovery.Skills)
 			if err != nil {
 				return err
@@ -209,6 +213,26 @@ func profileRead(scope profileapply.Scope, o profileOptions) error {
 			}
 			if len(row.InertExcludes) > 0 {
 				ui.Note(fmt.Sprintf("Inert excludes (include selects nothing): %v", row.InertExcludes))
+			}
+			for _, kind := range slices.Sorted(maps.Keys(row.Kinds)) {
+				p := row.Kinds[kind]
+				ui.Note(fmt.Sprintf("%s: %d selected", kind, len(p.Selected)))
+				if p.Error != "" {
+					ui.Warning("%s", p.Error)
+					continue
+				}
+				for _, name := range p.Selected {
+					if origin := p.Origins[name]; origin != "" {
+						name += " (from " + origin + ")"
+					}
+					ui.Note(name)
+				}
+				for _, pattern := range p.Unmatched {
+					ui.Note("Unmatched include: " + pattern)
+				}
+				for _, binding := range p.Retained {
+					ui.Note(binding + " has no source and cannot be left out")
+				}
 			}
 			for _, target := range slices.Sorted(maps.Keys(row.Targets)) {
 				ui.Note(fmt.Sprintf("%s: %d selected", target, row.Targets[target]))

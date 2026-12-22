@@ -24,7 +24,7 @@ func Parse(node *yaml.Node) Catalog {
 	}
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		key, value := node.Content[i], node.Content[i+1]
-		d := Definition{Name: key.Value, Usable: true}
+		d := Definition{Name: key.Value, Usable: true, bases: map[string][]Definition{}, other: map[string]*SkillSelection{}}
 		if key.Kind != yaml.ScalarNode || key.Tag != "!!str" {
 			d.Usable, d.Reason = false, "profile name must be a string"
 		} else if _, exists := c.Definitions[d.Name]; exists {
@@ -63,8 +63,10 @@ func (c Catalog) resolveBases() {
 				d.Usable, d.unknown, d.Reason = false, base.unknown, fmt.Sprintf("base profile %q is unusable: %s", parent, base.Reason)
 				break
 			}
-			if base.Skills != nil || len(base.bases) > 0 {
-				d.bases = append(d.bases, base)
+			for _, kind := range kinds {
+				if base.Restricts(kind) {
+					d.bases[kind] = append(d.bases[kind], base)
+				}
 			}
 		}
 		visiting[name], done[name] = false, true
@@ -115,9 +117,14 @@ func parseDefinition(d *Definition, node *yaml.Node) error {
 				return fmt.Errorf("description must be a string")
 			}
 			d.Description = value.Value
-		case "skills":
-			d.Skills = &SkillSelection{}
-			if err := parseSkills(d.Skills, value); err != nil {
+		case "skills", "mcp", "hooks", "plugins":
+			sel := &SkillSelection{}
+			if key == "skills" {
+				d.Skills = sel
+			} else {
+				d.other[key] = sel
+			}
+			if err := parseSelection(key, sel, value); err != nil {
 				if !errors.Is(err, errUnknownKey) {
 					return err
 				}
@@ -135,28 +142,28 @@ func parseDefinition(d *Definition, node *yaml.Node) error {
 	return unknown
 }
 
-func parseSkills(skills *SkillSelection, node *yaml.Node) error {
+func parseSelection(kind string, skills *SkillSelection, node *yaml.Node) error {
 	if node.Tag == "!!null" {
 		return nil
 	}
 	if node.Kind != yaml.MappingNode {
-		return fmt.Errorf("skills must be a mapping")
+		return fmt.Errorf("%s must be a mapping", kind)
 	}
 	seen := make(map[string]bool)
 	var unknown error
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		key, value := node.Content[i].Value, node.Content[i+1]
 		if seen[key] {
-			return fmt.Errorf("duplicate skills key %q", key)
+			return fmt.Errorf("duplicate %s key %q", kind, key)
 		}
 		seen[key] = true
 		if key != "include" && key != "exclude" {
 			if unknown == nil {
-				unknown = fmt.Errorf("%w skills key %q", errUnknownKey, key)
+				unknown = fmt.Errorf("%w %s key %q", errUnknownKey, kind, key)
 			}
 			continue
 		}
-		values, err := stringList("skills."+key, value)
+		values, err := stringList(kind+"."+key, value)
 		if err != nil {
 			return err
 		}

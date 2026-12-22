@@ -52,3 +52,14 @@ func (s Selector) Selects(flatName string) (bool, error) {
 	}
 	return s.definition.Selects(flatName), nil
 }
+
+// Lookup is supplied by config, which itself depends on the tool renderers.
+// A nil predicate means that this kind is unrestricted.
+var Lookup = func(path, kind string) (func(string) bool, error) { return nil, nil }
+
+func (s Selector) Filter(kind string) (func(string) bool, error) {
+	if s.err != nil || !s.definition.Restricts(kind) {
+		return nil, s.err
+	}
+	return func(name string) bool { ok, _ := s.definition.decision(kind, name); return ok }, nil
+}

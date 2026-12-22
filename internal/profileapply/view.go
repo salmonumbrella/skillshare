@@ -5,6 +5,10 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"skillshare/internal/hooks"
+	"skillshare/internal/mcp"
+	"skillshare/internal/plugin"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 	"skillshare/internal/backup"
@@ -173,4 +177,62 @@ func (v *View) TargetCounts(skills []ssync.DiscoveredSkill) (map[string]int, err
 		counts[name] = len(selected)
 	}
 	return counts, nil
+}
+
+type KindPreview struct {
+	Selected  []string          `json:"selected"`
+	Origins   map[string]string `json:"origins"`
+	Unmatched []string          `json:"unmatched"`
+	Retained  []string          `json:"retained,omitempty"`
+	Error     string            `json:"error,omitempty"`
+}
+
+func (v *View) KindPreviews(d profile.Definition) map[string]KindPreview {
+	out := map[string]KindPreview{}
+	for _, kind := range []string{"mcp", "hooks", "plugins"} {
+		if !d.Restricts(kind) {
+			continue
+		}
+		names, retained, err := v.kindNames(kind)
+		slices.Sort(names)
+		p := KindPreview{Selected: []string{}, Unmatched: []string{}, Origins: map[string]string{}, Retained: retained}
+		if err != nil {
+			p.Error = err.Error()
+		} else {
+			preview, _ := d.Preview(kind, names)
+			p.Selected, p.Unmatched, p.Origins = array(preview.Selected), array(preview.Unmatched), preview.Origins
+		}
+		out[kind] = p
+	}
+	return out
+}
+
+func (v *View) kindNames(kind string) ([]string, []string, error) {
+	path := v.Scope.Path()
+	switch kind {
+	case "mcp":
+		src, err := mcp.LoadSource(path)
+		if err != nil {
+			return nil, nil, err
+		}
+		var names []string
+		for name, s := range src.Servers {
+			if !s.Shared() {
+				names = append(names, name)
+			}
+		}
+		return names, nil, nil
+	case "hooks":
+		src, err := hooks.LoadSource(path)
+		if err != nil {
+			return nil, nil, err
+		}
+		return slices.Collect(maps.Keys(src.Entries)), nil, nil
+	default:
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return nil, nil, err
+		}
+		return plugin.ProfilePackages(raw, v.Config.AgentConfigDirTargetAgents())
+	}
 }

@@ -240,6 +240,11 @@ func TestProfiles_UnavailableAndRepair(t *testing.T) {
 			if err := os.WriteFile(f.config, []byte(text), 0644); err != nil {
 				t.Fatal(err)
 			}
+			for _, args := range [][]string{{"sync", "mcp"}, {"hooks", "sync"}, {"plugin", "sync"}} {
+				result := f.run(args[0], args[1], "--json")
+				result.AssertFailure(t)
+				result.AssertOutputContains(t, "unavailable")
+			}
 			f.run("sync", "--json").AssertFailure(t)
 			f.run("diff", "--json").AssertFailure(t)
 			f.run("status").AssertSuccess(t)
@@ -446,6 +451,44 @@ func TestProfileInheritedSwitch(t *testing.T) {
 		for _, name := range []string{"alpha", "beta"} {
 			if _, err := os.Readlink(filepath.Join(f.target, name)); err != nil {
 				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func TestProfileToolSwitch(t *testing.T) {
+	f := newProfileFixture(t, false, "copy")
+	raw, err := os.ReadFile(f.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.sb.WriteConfig(string(raw) + `  base: {mcp: {include: [common]}, hooks: {include: [common]}}
+  server: {extends: [base], mcp: {include: [remote]}, hooks: {include: [remote]}}
+  laptop: {extends: [base], mcp: {include: [local]}, hooks: {include: [local]}}
+mcp:
+  targets: [claude]
+  servers:
+    common: {command: common}
+    remote: {command: remote}
+    local: {command: local}
+hooks:
+  entries:
+    common: {bindings: {claude: {events: {Stop: [{hooks: [{type: command, command: echo common}]}]}}}}
+    remote: {bindings: {claude: {events: {Stop: [{hooks: [{type: command, command: echo remote}]}]}}}}
+    local: {bindings: {claude: {events: {Stop: [{hooks: [{type: command, command: echo local}]}]}}}}
+`)
+	for _, name := range []string{"server", "laptop", "--none"} {
+		f.run("profile", "use", name).AssertSuccess(t)
+		f.run("sync", "--all").AssertSuccess(t)
+		for _, file := range []string{".claude.json", ".claude/settings.json"} {
+			b, err := os.ReadFile(filepath.Join(f.sb.Home, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for key, want := range map[string]bool{"common": true, "remote": name != "laptop", "local": name != "server"} {
+				if strings.Contains(string(b), key) != want {
+					t.Fatalf("%s %s: %s", name, file, b)
+				}
 			}
 		}
 	}

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"skillshare/internal/profile"
 )
 
 func TestProjects_GlobalConfigPublishesIntoRootsOnly(t *testing.T) {
@@ -285,5 +287,30 @@ func TestImport_NamePicksOneCodeFile(t *testing.T) {
 	must(t, err)
 	if len(c) != 1 || c[0].Name != "two" || c[0].Entry.Bindings["amp"].Code == "" {
 		t.Fatalf("name must pick one file: %+v", c)
+	}
+}
+
+func TestProfileLeavesProjectHooks(t *testing.T) {
+	e := newEnv(t)
+	root := t.TempDir()
+	save(t, e.service, Mutation{Name: "guard", Entry: entry(t, claudeEntry)})
+	save(t, e.service, Mutation{Project: root, Name: "guard", Entry: entry(t, claudeEntry)})
+	before, err := e.service.Preview()
+	must(t, err)
+	old := profile.Lookup
+	t.Cleanup(func() { profile.Lookup = old })
+	profile.Lookup = func(path, kind string) (func(string) bool, error) { return func(string) bool { return false }, nil }
+	after, err := e.service.Preview()
+	must(t, err)
+	if before.Revision == after.Revision {
+		t.Fatal("unchanged revision")
+	}
+	sync(t, e.service)
+	path := filepath.Join(".claude", "settings.json")
+	if exists(filepath.Join(e.home, path)) && strings.Contains(read(t, filepath.Join(e.home, path)), "echo guard") {
+		t.Fatal("global hook kept")
+	}
+	if !strings.Contains(read(t, filepath.Join(root, path)), "echo guard") {
+		t.Fatal("project hook removed")
 	}
 }

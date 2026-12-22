@@ -289,8 +289,9 @@ func (s *Server) handlePreviewProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, struct {
-		Origins   map[string]string `json:"origins"`
-		Selected  []string          `json:"selected"`
-		Unmatched []string          `json:"unmatched"`
-	}{preview.Origins, append([]string{}, preview.Selected...), append([]string{}, preview.Unmatched...)})
+		Kinds     map[string]profileapply.KindPreview `json:"kinds,omitempty"`
+		Origins   map[string]string                   `json:"origins"`
+		Selected  []string                            `json:"selected"`
+		Unmatched []string                            `json:"unmatched"`
+	}{v.KindPreviews(draft), preview.Origins, append([]string{}, preview.Selected...), append([]string{}, preview.Unmatched...)})
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"skillshare/internal/profile"
 	"slices"
 	"strings"
 )
@@ -198,6 +199,14 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 	r.From = NormalizeTarget(r.From)
 	if err := s.validate(r); err != nil {
 		return nil, err
+	}
+	var selectedPackage func(string) bool
+	if r.Action == "sync" || r.Action == "check" || r.Action == "update" {
+		var err error
+		selectedPackage, err = profile.Lookup(s.ConfigPath, "plugins")
+		if err != nil {
+			return nil, err
+		}
 	}
 	// Recursive source previews share this operation's discoveries, not receiver lifetime.
 	if s.reads == nil {
@@ -663,6 +672,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				decl, declared := d.intent[name].Bindings[target]
 				// Plan with this machine's selection; only intent writes keep the shared one.
+				if selectedPackage != nil && !selectedPackage(name) && !keepImported(agent, b.Source) {
+					b.Sync = new(false)
+				}
 				decl.Sync = b.Sync
 
 				if r.Action == "update" && r.SourceRef != "" {
@@ -830,7 +842,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				if (c.Action == "uninstall" || c.Action == "remove") && !exists && ownMarket(target, b) {
 					c.Message, c.MessageKey = "The plugin is already gone; remove the marketplace Skillshare registered for it.", "plugins.note.marketplaceCleanup"
 				}
-				if c.Action == "install" && b.Source == "" && (agent == "antigravity" || agent == "cursor") {
+				if c.Action == "install" && keepImported(agent, b.Source) {
 					c.Action = "blocked"
 					c.Message = "Imported installation has no reinstall source; install it in the native client, then sync again."
 					c.MessageKey = "plugins.note.importInstallRequired"
@@ -1367,4 +1379,9 @@ func (s *Service) addBindingCommand(pack packageDeclaration, name, target string
 		return strings.Join(append(args, "-p"), " ")
 	}
 	return strings.Join(append(args, "-g"), " ")
+}
+
+// keepImported identifies bindings which cannot be installed again from a recipe.
+func keepImported(agent, source string) bool {
+	return source == "" && (agent == "antigravity" || agent == "cursor")
 }

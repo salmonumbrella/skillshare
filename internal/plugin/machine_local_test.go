@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"skillshare/internal/profile"
 )
 
 // Issue #1169: a machine-local selection lives in this machine's plugin state.
@@ -202,5 +204,62 @@ func TestMachineLocalSelectionRequiresEnableOrDisable(t *testing.T) {
 	s, _ := machineLocalDemo(t)
 	if _, err := s.Preview(context.Background(), Request{Action: "sync", MachineLocal: true}); err == nil {
 		t.Fatal("sync accepted a machine-local request")
+	}
+}
+
+func TestProfilePluginReselection(t *testing.T) {
+	s, agents := machineLocalDemo(t)
+	old := profile.Lookup
+	t.Cleanup(func() { profile.Lookup = old })
+	selected := false
+	profile.Lookup = func(path, kind string) (func(string) bool, error) {
+		if path != s.ConfigPath || kind != "plugins" {
+			t.Fatal(path, kind)
+		}
+		return func(string) bool { return selected }, nil
+	}
+	same := unchanged(t, s.ConfigPath)
+	applyPluginRequest(t, s, Request{Action: "sync"})
+	if len(agents.installed["claude"]) != 0 {
+		t.Fatal(agents.installed)
+	}
+	selected = true
+	applyPluginRequest(t, s, Request{Action: "sync"})
+	if len(agents.installed["claude"]) != 1 {
+		t.Fatal(agents.installed)
+	}
+	same()
+	applyPluginRequest(t, s, Request{Action: "disable", Name: "demo", Targets: []string{"claude"}})
+	applyPluginRequest(t, s, Request{Action: "sync"})
+	if len(agents.installed["claude"]) != 0 {
+		t.Fatal(agents.installed)
+	}
+}
+
+func TestProfileKeepsImportedLocalPlugin(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
+	root, _, err := s.localRoot("cursor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "demo")
+	writePluginFile(t, dir, ".cursor-plugin/plugin.json", `{"name":"demo","version":"1"}`)
+	writePluginFile(t, dir, "skills/demo/SKILL.md", "hello")
+	old := profile.Lookup
+	t.Cleanup(func() { profile.Lookup = old })
+	profile.Lookup = func(path, kind string) (func(string) bool, error) { return func(string) bool { return false }, nil }
+	// Legacy configs can record a local installation without a recipe.
+	writePluginFile(t, home, "config.yaml", "plugins: {packages: {demo: {bindings: {cursor: {id: demo}}}}}\n")
+	p, err := s.Preview(context.Background(), Request{Action: "sync"})
+	if err != nil || len(p.Changes) != 1 || !p.Changes[0].Binding.Selected() {
+		t.Fatal(p, err)
+	}
+	same := unchanged(t, s.ConfigPath)
+	applyPluginRequest(t, s, Request{Action: "sync"})
+	same()
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatal(err)
 	}
 }

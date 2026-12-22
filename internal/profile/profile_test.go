@@ -303,7 +303,7 @@ func TestProfileBrokenBases(t *testing.T) {
 			t.Fatal(d)
 		}
 	}
-	n := section(t, "profiles: {child: {extends: [base]}, base: {mcp: {}}}")
+	n := section(t, "profiles: {child: {extends: [base]}, base: {future: {}}}")
 	if Parse(n).Definitions["child"].Usable || ValidateSection(n) != nil {
 		t.Fatal(Parse(n))
 	}
@@ -353,5 +353,23 @@ func TestDeleteBaseOfUnknownChild(t *testing.T) {
 	n := section(t, "profiles: {base: {}, server: {extends: [base], future: true}, laptop: {extends: [base]}}")
 	if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: "base"}); err == nil || err.Error() != `cannot delete profile "base": extended by laptop, server` {
 		t.Fatal(err)
+	}
+}
+
+func TestProfileKinds(t *testing.T) {
+	c := Parse(section(t, `profiles:
+  base: {mcp: {include: [one, missing]}, hooks: {include: [two]}, plugins: {include: [three]}}
+  child: {extends: [base], mcp: {include: [missing, two]}, hooks: {exclude: [two]}}
+  broken: {plugins: {exclude: [one]}}
+`))
+	d := c.Definitions["child"]
+	if !d.Selects("anything") || c.Definitions["broken"].Usable {
+		t.Fatal(c)
+	}
+	for kind, want := range map[string][]string{"mcp": {"one", "two"}, "hooks": {}, "plugins": {"three"}} {
+		p, err := d.Preview(kind, []string{"one", "two", "three"})
+		if err != nil || !slices.Equal(p.Selected, want) || kind == "mcp" && (p.Origins["one"] != "base" || !slices.Equal(p.Unmatched, []string{"missing"})) || kind == "plugins" && p.Origins["three"] != "base" {
+			t.Fatal(kind, p, err)
+		}
 	}
 }

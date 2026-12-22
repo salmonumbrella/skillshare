@@ -24,10 +24,34 @@
               "include": {"type": "array", "items": {"type": "string"}},
               "exclude": {"type": "array", "items": {"type": "string"}}
             }
+          },
+          "mcp": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "include": {"type": "array", "items": {"type": "string"}},
+              "exclude": {"type": "array", "items": {"type": "string"}}
+            }
+          },
+          "hooks": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "include": {"type": "array", "items": {"type": "string"}},
+              "exclude": {"type": "array", "items": {"type": "string"}}
+            }
+          },
+          "plugins": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "include": {"type": "array", "items": {"type": "string"}},
+              "exclude": {"type": "array", "items": {"type": "string"}}
+            }
           }
         },
         "if": {"required": ["extends"], "properties": {"extends": {"minItems": 1}}},
-        "else": {"properties": {"skills": {"dependentRequired": {"exclude": ["include"]}}}}
+        "else": {"properties": {"skills": {"dependentRequired": {"exclude": ["include"]}}, "mcp": {"dependentRequired": {"exclude": ["include"]}}, "hooks": {"dependentRequired": {"exclude": ["include"]}}, "plugins": {"dependentRequired": {"exclude": ["include"]}}}}
       }
     },
     "mcp": {"$ref": "mcp.schema.json#/$defs/globalConfiguration"},

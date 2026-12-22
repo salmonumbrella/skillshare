@@ -124,7 +124,7 @@ func (d Definition) decision(name string, seen map[string]bool) (bool, string) {
 			return true, d.Name
 		}
 		if len(d.bases) == 0 {
-			return len(d.Extends) > 0 && !d.Skills.IncludePresent && len(include) == 0, d.Name
+			return len(d.Extends) > 0 && !d.Skills.IncludePresent, d.Name
 		}
 	}
 	if len(d.bases) == 0 {

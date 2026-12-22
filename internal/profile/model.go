@@ -4,6 +4,7 @@ package profile
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"skillshare/internal/pattern"
@@ -53,6 +54,20 @@ func Preview(d Definition, names []string) (SelectionPreview, error) {
 			result.Selected = append(result.Selected, name)
 		}
 	}
+	addUnmatched := func(p string) {
+		if !slices.Contains(result.Unmatched, p) {
+			result.Unmatched = append(result.Unmatched, p)
+		}
+	}
+	for _, base := range d.bases {
+		preview, err := Preview(base, names)
+		if err != nil {
+			return result, err
+		}
+		for _, p := range preview.Unmatched {
+			addUnmatched(p)
+		}
+	}
 	if d.Skills == nil {
 		return result, nil
 	}
@@ -72,7 +87,7 @@ func Preview(d Definition, names []string) (SelectionPreview, error) {
 			}
 		}
 		if !found {
-			result.Unmatched = append(result.Unmatched, p)
+			addUnmatched(p)
 		}
 	}
 	return result, nil

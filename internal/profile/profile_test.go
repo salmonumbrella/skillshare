@@ -351,3 +351,16 @@ func TestDeleteBaseOfUnknownChild(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPreviewInheritedUnmatched(t *testing.T) {
+	defs := Parse(section(t, `profiles:
+  base: {skills: {include: [typo-*]}}
+  work: {extends: [base]}
+  leaf: {extends: [work, base], skills: {include: [typo-*, other-*]}}
+`)).Definitions
+	for name, want := range map[string][]string{"work": {"typo-*"}, "leaf": {"typo-*", "other-*"}} {
+		if p, err := Preview(defs[name], []string{"alpha"}); err != nil || !slices.Equal(p.Unmatched, want) {
+			t.Errorf("%s: unmatched %v, %v", name, p.Unmatched, err)
+		}
+	}
+}

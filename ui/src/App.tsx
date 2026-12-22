@@ -127,8 +127,22 @@ function AppRoutes() {
                 </Lazy>
               }
             />
-            <Route path="profiles" element={<Lazy><ProfilesPage /></Lazy>} />
-            <Route path="profiles/:name" element={<Lazy><ProfilesPage /></Lazy>} />
+            <Route
+              path="profiles"
+              element={
+                <Lazy>
+                  <ProfilesPage />
+                </Lazy>
+              }
+            />
+            <Route
+              path="profiles/:name"
+              element={
+                <Lazy>
+                  <ProfilesPage />
+                </Lazy>
+              }
+            />
             <Route
               path="skills/new"
               element={

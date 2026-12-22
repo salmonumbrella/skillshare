@@ -1939,7 +1939,9 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
               aria-label={t('resources.select.count', { count })}
             >
               <b>{t('resources.select.count', { count })}</b>
-              {!isAgent && <ProfileMembershipMenu names={selectedItems.map((skill) => skill.flatName)} />}
+              {!isAgent && (
+                <ProfileMembershipMenu names={selectedItems.map((skill) => skill.flatName)} />
+              )}
 
               {hiddenCount > 0 && (
                 <span className="text-ink-3">

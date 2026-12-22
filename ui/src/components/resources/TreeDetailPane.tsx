@@ -140,7 +140,11 @@ export default function TreeDetailPane({
         {link && <p className="break-all font-mono text-xs text-ink-3">{link.target}</p>}
       </div>
 
-      {!isAgent && skills.length > 0 && <div className="flex flex-wrap gap-2"><ProfileMembershipMenu names={skills.map((skill) => skill.flatName)} /></div>}
+      {!isAgent && skills.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <ProfileMembershipMenu names={skills.map((skill) => skill.flatName)} />
+        </div>
+      )}
       <div className="ss-tree-props">
         {skills.length > 0 && (
           <div>

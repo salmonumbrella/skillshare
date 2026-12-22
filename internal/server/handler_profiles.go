@@ -7,7 +7,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 
 	"skillshare/internal/config"
 	"skillshare/internal/profile"
@@ -195,7 +194,7 @@ func (s *Server) mutateProfile(w http.ResponseWriter, r *http.Request, mutations
 	if err != nil {
 		var used *profile.InUseError
 		if errors.As(err, &used) {
-			writeCodedError(w, http.StatusConflict, "profile_in_use", err.Error(), map[string]string{"name": used.Name, "children": strings.Join(used.Children, ", ")})
+			writeError(w, http.StatusConflict, err.Error())
 			return
 		}
 		if writeProfileError(w, err, nil) {

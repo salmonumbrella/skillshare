@@ -865,7 +865,7 @@ func TestProfilesAPI_Inheritance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		profileFixtureWrite(t, f.path, string(data)+"  child: {extends: [work]}\n")
+		profileFixtureWrite(t, f.path, string(data)+"  child: {extends: [work]}\n  base: {}\n  server: {extends: [base]}\n  laptop: {extends: [base]}\n")
 		profileDefinitionRequest(t, f, http.MethodPut, "/api/profiles/child", `{"skills":{"exclude":["beta"]}}`, false)
 		rr := projectRequest(t, f.server, http.MethodGet, "/api/profiles", "")
 		type profileRow struct {
@@ -887,8 +887,13 @@ func TestProfilesAPI_Inheritance(t *testing.T) {
 		if err := json.Unmarshal(rr.Body.Bytes(), &draft); err != nil || !slices.Equal(draft.Selected, []string{"alpha", "beta"}) || !maps.Equal(draft.Origins, map[string]string{"alpha": "work"}) {
 			t.Fatal(rr.Body.String(), err)
 		}
-		if out := profileDefinitionRequest(t, f, http.MethodDelete, "/api/profiles/work", "", true); out.Code != "profile_in_use" {
-			t.Fatal(out)
+		rr = projectRequest(t, f.server, http.MethodDelete, "/api/profiles/base", "")
+		var conflict struct {
+			profileDefinitionReply
+			Params json.RawMessage `json:"error_params"`
+		}
+		if err := json.Unmarshal(rr.Body.Bytes(), &conflict); err != nil || rr.Code != http.StatusConflict || conflict.Error != `cannot delete profile "base": extended by laptop, server` || conflict.Code != "conflict" || conflict.Params != nil {
+			t.Fatal(rr.Code, rr.Body.String(), err)
 		}
 	}
 }

@@ -146,9 +146,14 @@ func (r sweepResult) printNotices(dir string) {
 		lines = append(lines,
 			"",
 			"Their files will NOT be tracked. Disable each nested repo, then retry:",
-			fmt.Sprintf("  mv \"%s/<dir>/.git\" \"%s/<dir>/.git.disabled\"", dir, dir),
-			"(or use one-click disable on the web UI Git Sync page)",
 		)
+		for _, sub := range r.nested {
+			lines = append(lines,
+				fmt.Sprintf("  git -C \"%s\" rm -r -f --cached --ignore-unmatch -- \"%s\"", dir, sub),
+				fmt.Sprintf("  mv \"%s/%s/.git\" \"<a path outside the git root>\"", dir, sub),
+			)
+		}
+		lines = append(lines, "(or use one-click disable on the web UI Git Sync page)")
 		ui.WarningBox("Nested git repositories found", lines...)
 	}
 }

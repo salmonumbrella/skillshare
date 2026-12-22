@@ -598,50 +598,50 @@ func TestDisableNestedRepo_RenamesAndRefusesClobber(t *testing.T) {
 	}
 }
 
-// TestDisableNestedRepo_DropsStaleGitlink covers the already-broken repair case:
-// a parent repo that already committed the nested directory as a gitlink (the
-// real-world symptom). Disabling must drop the stale gitlink so a subsequent
-// `git add -A` re-tracks the directory's files as blobs instead of leaving an
-// empty submodule.
 func TestDisableNestedRepo_DropsStaleGitlink(t *testing.T) {
-	dir := t.TempDir()
-	gitExec(t, dir, "init")
-	gitExec(t, dir, "config", "user.email", "t@t.com")
-	gitExec(t, dir, "config", "user.name", "t")
+	for _, state := range []string{"committed", "staged"} {
+		t.Run(state, func(t *testing.T) {
+			dir := t.TempDir()
+			gitExec(t, dir, "init")
+			gitExec(t, dir, "config", "user.email", "t@t.com")
+			gitExec(t, dir, "config", "user.name", "t")
 
-	// A nested repo with a file, then commit it from the parent — this records
-	// "skills" as a gitlink (160000) in the parent index.
-	sub := filepath.Join(dir, "skills")
-	if err := os.MkdirAll(sub, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	gitExec(t, sub, "init")
-	gitExec(t, sub, "config", "user.email", "t@t.com")
-	gitExec(t, sub, "config", "user.name", "t")
-	if err := os.WriteFile(filepath.Join(sub, "SKILL.md"), []byte("# skill\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	gitExec(t, sub, "add", "-A")
-	gitExec(t, sub, "commit", "-m", "nested")
-	gitExec(t, dir, "add", "skills")
-	gitExec(t, dir, "commit", "-m", "record gitlink")
+			// Adding the nested repo records a gitlink in the parent index.
+			sub := filepath.Join(dir, "skills")
+			if err := os.MkdirAll(sub, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			gitExec(t, sub, "init")
+			gitExec(t, sub, "config", "user.email", "t@t.com")
+			gitExec(t, sub, "config", "user.name", "t")
+			if err := os.WriteFile(filepath.Join(sub, "SKILL.md"), []byte("# skill\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			gitExec(t, sub, "add", "-A")
+			gitExec(t, sub, "commit", "-m", "nested")
+			gitExec(t, dir, "add", "skills")
+			if state == "committed" {
+				gitExec(t, dir, "commit", "-m", "record gitlink")
+			}
 
-	if !isGitlink(dir, "skills") {
-		t.Fatal("setup failed: skills should be a gitlink before disabling")
-	}
+			if !isGitlink(dir, "skills") {
+				t.Fatal("setup failed: skills should be a gitlink before disabling")
+			}
 
-	if err := DisableNestedRepo(dir, "skills"); err != nil {
-		t.Fatal(err)
-	}
-	if isGitlink(dir, "skills") {
-		t.Error("stale gitlink must be dropped from the index after disabling")
-	}
+			if err := DisableNestedRepo(dir, "skills"); err != nil {
+				t.Fatal(err)
+			}
+			if isGitlink(dir, "skills") {
+				t.Error("stale gitlink must be dropped from the index after disabling")
+			}
 
-	// After re-staging, the directory's files are tracked as blobs.
-	gitExec(t, dir, "add", "-A")
-	out, err := exec.Command("git", "-C", dir, "ls-files", "skills/SKILL.md").Output()
-	if err != nil || strings.TrimSpace(string(out)) == "" {
-		t.Errorf("skills/SKILL.md must be tracked as a file after disabling, got %q (err %v)", out, err)
+			// After re-staging, the directory's files are tracked as blobs.
+			gitExec(t, dir, "add", "-A")
+			out, err := exec.Command("git", "-C", dir, "ls-files", "skills/SKILL.md").Output()
+			if err != nil || strings.TrimSpace(string(out)) == "" {
+				t.Errorf("skills/SKILL.md must be tracked as a file after disabling, got %q (err %v)", out, err)
+			}
+		})
 	}
 }
 

@@ -619,9 +619,9 @@ func TestGitRoot_NestedRepoBlocksPushInEveryScope(t *testing.T) {
 				t.Fatalf("blocked push changed remote refs from %q to %q", before, refs)
 			}
 
-			result.AssertAnyOutputContains(t, fmt.Sprintf(`git -C "%s" rm -r --cached --ignore-unmatch -- "helper"`, dir))
+			result.AssertAnyOutputContains(t, fmt.Sprintf(`git -C "%s" rm -r -f --cached --ignore-unmatch -- "helper"`, dir))
 			result.AssertAnyOutputContains(t, fmt.Sprintf(`mv "%s/.git" "<a path outside the git root>"`, helper))
-			testutil.RunGit(t, dir, "rm", "-r", "--cached", "--ignore-unmatch", "--", "helper")
+			testutil.RunGit(t, dir, "rm", "-r", "-f", "--cached", "--ignore-unmatch", "--", "helper")
 			if err := os.Rename(filepath.Join(helper, ".git"), filepath.Join(base, "helper.git")); err != nil {
 				t.Fatal(err)
 			}

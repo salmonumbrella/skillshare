@@ -309,8 +309,9 @@ skillshare uninstall _team-skills -g
 
 **Solution:**
 ```bash
-# 보고된 각 중첩 repo 비활성화 (되돌릴 수 있음 — 이름을 다시 바꾸면 재활성화됨)
-mv <git-root>/<dir>/.git <git-root>/<dir>/.git.disabled
+# 보고된 각 중첩 repo 비활성화 (되돌릴 수 있음 — `.git`을 원래 위치로 옮기면 재활성화됨)
+git -C "<git-root>" rm -r -f --cached --ignore-unmatch -- "<dir>"
+mv "<git-root>/<dir>/.git" "<a path outside the git root>"
 ```
 또는 웹 UI의 Git Sync 페이지에서 원클릭으로 비활성화하세요. skillshare는 또한 머신별 경로를 담고 있는 `config.yaml`을 root-scope repo에서 자동으로 제외합니다.
 

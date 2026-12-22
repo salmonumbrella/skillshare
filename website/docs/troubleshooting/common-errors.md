@@ -340,8 +340,9 @@ Use the full canonical recorded name with `_` (for example `devops/_team-skills`
 
 **Solution:**
 ```bash
-# Disable each reported nested repo (reversible — just rename back to re-enable)
-mv <git-root>/<dir>/.git <git-root>/<dir>/.git.disabled
+# Disable each reported nested repo (reversible — move `.git` back to re-enable)
+git -C "<git-root>" rm -r -f --cached --ignore-unmatch -- "<dir>"
+mv "<git-root>/<dir>/.git" "<a path outside the git root>"
 ```
 Or use the one-click disable on the web UI Git Sync page. skillshare also keeps `config.yaml` out of a root-scope repo automatically (it holds machine-specific paths).
 

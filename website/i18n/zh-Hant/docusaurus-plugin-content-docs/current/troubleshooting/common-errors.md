@@ -309,8 +309,9 @@ skillshare uninstall _team-skills -g
 
 **解決方法：**
 ```bash
-# 停用每個被回報的巢狀儲存庫（可還原 — 改回原名即可重新啟用）
-mv <git-root>/<dir>/.git <git-root>/<dir>/.git.disabled
+# 停用每個被回報的巢狀儲存庫（可還原 — 把 `.git` 移回原處即可重新啟用）
+git -C "<git-root>" rm -r -f --cached --ignore-unmatch -- "<dir>"
+mv "<git-root>/<dir>/.git" "<a path outside the git root>"
 ```
 或使用 Web UI 的 Git Sync 頁面上的一鍵停用功能。skillshare 也會自動讓 `config.yaml` 不進入 root-scope 儲存庫（因為它包含機器特有的路徑）。
 

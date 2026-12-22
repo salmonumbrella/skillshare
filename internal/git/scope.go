@@ -651,13 +651,10 @@ func DisableNestedRepo(dir, sub string) error {
 	if err := ensureGitignoreEntry(dir, ".git.disabled"); err != nil {
 		return err
 	}
-	// If the parent repo already committed <sub> as a gitlink (160000), renaming
-	// .git is not enough: the stale gitlink stays in the index and `git add -A`
-	// won't deconvert it. Drop the index entry so the directory's files are
-	// re-tracked as blobs on the next add. Best-effort: a repo that never
-	// committed the gitlink has no such entry.
+	// Renaming .git leaves the gitlink in the index. Force its removal
+	// even if it was staged but never committed. --cached keeps the files.
 	if IsRepo(dir) && isGitlink(dir, sub) {
-		cmd := gitenv.Command("rm", "--cached", "-q", "--", sub)
+		cmd := gitenv.Command("rm", "-f", "--cached", "-q", "--", sub)
 		cmd.Dir = dir
 		_ = cmd.Run()
 	}

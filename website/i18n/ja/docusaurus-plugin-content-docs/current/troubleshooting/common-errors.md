@@ -337,8 +337,9 @@ Skill）が独自の `.git` を持っている。Git はこれを **空のサブ
 
 **解決策:**
 ```bash
-# 報告された各ネストされたリポジトリを無効化する（可逆的 — 名前を戻せば再度有効化できる）
-mv <git-root>/<dir>/.git <git-root>/<dir>/.git.disabled
+# 報告された各ネストされたリポジトリを無効化する（可逆的 — `.git` を元の場所に戻せば再度有効化できる）
+git -C "<git-root>" rm -r -f --cached --ignore-unmatch -- "<dir>"
+mv "<git-root>/<dir>/.git" "<a path outside the git root>"
 ```
 または Web UI の Git Sync ページでワンクリック無効化を使ってください。skillshare は、
 （マシン固有のパスを保持しているため）`config.yaml` を root スコープのリポジトリから自動的に

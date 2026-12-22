@@ -192,11 +192,6 @@ func (s *Server) handleMutateProfile(w http.ResponseWriter, r *http.Request) {
 func (s *Server) mutateProfile(w http.ResponseWriter, r *http.Request, mutations []profile.Mutation) {
 	change, err := profileapply.Mutate(r.Context(), s.profileScope(), mutations...)
 	if err != nil {
-		var used *profile.InUseError
-		if errors.As(err, &used) {
-			writeError(w, http.StatusConflict, err.Error())
-			return
-		}
 		if writeProfileError(w, err, nil) {
 			return
 		}
@@ -261,18 +256,14 @@ func (s *Server) handlePreviewProfile(w http.ResponseWriter, r *http.Request) {
 	draft := profile.Definition{Name: "preview", Usable: true}
 	if len(body.Name) > 0 {
 		var name string
-		if json.Unmarshal(body.Name, &name) != nil || name == "" {
-			writeError(w, http.StatusBadRequest, "name must be a non-empty string")
+		if json.Unmarshal(body.Name, &name) != nil {
+			writeError(w, http.StatusBadRequest, "name must be a string")
 			return
 		}
 		var ok bool
 		draft, ok = v.Catalog.Definitions[name]
 		if !ok {
-			draft.Reason = "not defined"
-		}
-		if !draft.Usable {
-			writeCodedError(w, http.StatusConflict, "profile_unavailable", fmt.Sprintf("profile %q is unusable: %s", name, draft.Reason), nil)
-			return
+			draft = profile.Definition{Name: name, Reason: "not defined"}
 		}
 	}
 	draft.Skills = skills

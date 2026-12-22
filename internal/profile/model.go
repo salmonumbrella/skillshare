@@ -47,7 +47,7 @@ func Preview(d Definition, names []string) (SelectionPreview, error) {
 		return result, fmt.Errorf("profile %q is unusable: %s", d.Name, d.Reason)
 	}
 	for _, name := range names {
-		if selected, origin := d.decision(name, nil); selected {
+		if selected, origin := d.decision(name); selected {
 			if origin != "" && origin != d.Name {
 				result.Origins[name] = origin
 			}
@@ -118,17 +118,14 @@ func ValidateDefinition(d Definition) error {
 }
 
 func (d Definition) Selects(name string) bool {
-	selected, _ := d.decision(name, nil)
+	selected, _ := d.decision(name)
 	return selected
 }
 
-// Only failed branches need deduplication: the first success decides origin.
-func (d Definition) decision(name string, seen map[string]bool) (bool, string) {
-	if !d.Usable || seen[d.Name] {
+// The first base that selects a name decides its origin.
+func (d Definition) decision(name string) (bool, string) {
+	if !d.Usable {
 		return false, ""
-	}
-	if seen != nil {
-		seen[d.Name] = true
 	}
 	if d.Skills != nil {
 		include, exclude, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
@@ -145,11 +142,8 @@ func (d Definition) decision(name string, seen map[string]bool) (bool, string) {
 	if len(d.bases) == 0 {
 		return true, ""
 	}
-	if seen == nil {
-		seen = make(map[string]bool)
-	}
 	for _, base := range d.bases {
-		if selected, origin := base.decision(name, seen); selected {
+		if selected, origin := base.decision(name); selected {
 			return true, origin
 		}
 	}

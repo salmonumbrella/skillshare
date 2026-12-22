@@ -226,7 +226,7 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 		}
 		if len(children) > 0 {
 			slices.Sort(children)
-			return nil, change, &InUseError{Name: m.Name, Children: children}
+			return nil, change, fmt.Errorf("cannot delete profile %q: extended by %s", m.Name, strings.Join(children, ", "))
 		}
 		copy.Content = append(copy.Content[:index], copy.Content[index+2:]...)
 		change.Changed = true
@@ -311,15 +311,6 @@ func equalNodes(a, b *yaml.Node) bool {
 	x, err1 := yaml.Marshal(a)
 	y, err2 := yaml.Marshal(b)
 	return err1 == nil && err2 == nil && string(x) == string(y)
-}
-
-type InUseError struct {
-	Name     string
-	Children []string
-}
-
-func (e *InUseError) Error() string {
-	return fmt.Sprintf("cannot delete profile %q: extended by %s", e.Name, strings.Join(e.Children, ", "))
 }
 
 func (c Catalog) dependsOn(active, name string) bool {

@@ -888,11 +888,8 @@ func TestProfilesAPI_Inheritance(t *testing.T) {
 			t.Fatal(rr.Body.String(), err)
 		}
 		rr = projectRequest(t, f.server, http.MethodDelete, "/api/profiles/base", "")
-		var conflict struct {
-			profileDefinitionReply
-			Params json.RawMessage `json:"error_params"`
-		}
-		if err := json.Unmarshal(rr.Body.Bytes(), &conflict); err != nil || rr.Code != http.StatusConflict || conflict.Error != `cannot delete profile "base": extended by laptop, server` || conflict.Code != "conflict" || conflict.Params != nil {
+		var conflict profileDefinitionReply
+		if err := json.Unmarshal(rr.Body.Bytes(), &conflict); err != nil || rr.Code != http.StatusConflict || conflict.Error != `cannot delete profile "base": extended by laptop, server` {
 			t.Fatal(rr.Code, rr.Body.String(), err)
 		}
 	}
@@ -906,7 +903,7 @@ func TestProfilesAPI_PreviewUnavailable(t *testing.T) {
 	} {
 		rr := projectRequest(t, f.server, http.MethodPost, "/api/profiles/preview", fmt.Sprintf(`{"name":%q}`, name))
 		var out profileRouteReply
-		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != http.StatusConflict || out.Code != "profile_unavailable" ||
+		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != http.StatusBadRequest ||
 			out.Error != fmt.Sprintf(`profile %q is unusable: %s`, name, reason) {
 			t.Errorf("%s: %d %s %v", name, rr.Code, rr.Body.String(), err)
 		}

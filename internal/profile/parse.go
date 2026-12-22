@@ -61,10 +61,7 @@ func (c Catalog) resolveBases() {
 			base := visit(parent)
 			if !base.Usable {
 				d.Usable, d.unknown, d.Reason = false, base.unknown, fmt.Sprintf("base profile %q is unusable: %s", parent, base.Reason)
-				if !base.unknown {
-					break
-				}
-				continue
+				break
 			}
 			if base.Skills != nil || len(base.bases) > 0 {
 				d.bases = append(d.bases, base)

@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "Tidak di dalam profil",
   "profileEdit.invalidPattern": "{kind}: pola {pattern} tidak valid.",
   "profileEdit.extends": "Memperluas {names}",
-  "profileEdit.inherits": "Mewarisi skill dari {names}",
   "profileEdit.fromBase": "dari {name}",
   "profileEdit.childHint": "Pola penyertaan menambah skill warisan; pola pengecualian menguranginya.",
   "profileEdit.inUse": "Profil {name} tidak dapat dihapus: diperluas oleh {children}.",

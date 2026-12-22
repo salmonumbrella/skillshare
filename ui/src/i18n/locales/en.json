@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "Not in profile",
   "profileEdit.invalidPattern": "{kind}: invalid pattern {pattern}.",
   "profileEdit.extends": "Extends {names}",
-  "profileEdit.inherits": "Inherits its skills from {names}",
   "profileEdit.fromBase": "from {name}",
   "profileEdit.childHint": "Include patterns add to the inherited skills; exclude patterns remove from them.",
   "profileEdit.inUse": "Cannot delete profile {name}: extended by {children}.",

@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "不在設定檔中",
   "profileEdit.invalidPattern": "{kind}：模式 {pattern} 無效。",
   "profileEdit.extends": "延伸自 {names}",
-  "profileEdit.inherits": "從 {names} 繼承技能",
   "profileEdit.fromBase": "來自 {name}",
   "profileEdit.childHint": "包含模式會在繼承的技能上新增，排除模式會從中移除。",
   "profileEdit.inUse": "無法刪除設定檔 {name}：{children} 延伸了它。",

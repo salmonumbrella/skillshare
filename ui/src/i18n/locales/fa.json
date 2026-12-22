@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "در نمایه نیست",
   "profileEdit.invalidPattern": "{kind}: الگوی {pattern} نامعتبر است.",
   "profileEdit.extends": "گسترش‌دهندهٔ {names}",
-  "profileEdit.inherits": "مهارت‌ها را از {names} به ارث می‌برد",
   "profileEdit.fromBase": "از {name}",
   "profileEdit.childHint": "الگوهای شمول به مهارت‌های به‌ارث‌رسیده می‌افزایند و الگوهای حذف از آن‌ها کم می‌کنند.",
   "profileEdit.inUse": "نمایهٔ {name} را نمی‌توان حذف کرد: {children} آن را گسترش می‌دهند.",

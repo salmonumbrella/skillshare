@@ -198,8 +198,7 @@ it.each<[string, ProfileDefinition['skills'], object]>([
   f.preview.mockResolvedValue({ origins: { alpha: 'base' }, selected: ['alpha'], unmatched: [] });
   await mountProfiles('/profiles/server');
   expect(await screen.findByText('from base')).toBeInTheDocument();
-  if (!skills?.exclude?.length)
-    expect(screen.getByText('Inherits its skills from base')).toBeInTheDocument();
+  expect(screen.getByText('Extends base')).toBeInTheDocument();
   expect(f.preview).toHaveBeenLastCalledWith({ name: 'server', ...saved });
   const save = screen.getByRole('button', { name: 'Save profile' });
   expect(save).toBeDisabled();
@@ -213,18 +212,25 @@ it.each<[string, ProfileDefinition['skills'], object]>([
   );
 });
 
-it('returns a child to its bases when its last include is removed', async () => {
-  const f = profileFixtures(false, [definition('server', { extends: ['base'] })]);
-  await mountProfiles('/profiles/server');
-  fireEvent.click(await screen.findByRole('button', { name: 'Remove alpha' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
-  await waitFor(() =>
-    expect(f.replace).toHaveBeenCalledExactlyOnceWith('server', {
-      description: 'Focus',
-      skills: { exclude: [] },
-    }),
-  );
-});
+it.each<[string, string[] | null, object]>([
+  ['with a saved exclude', [], { include: [], exclude: [] }],
+  ['without one', null, { include: [] }],
+])(
+  "keeps a child's include as an empty list when its last pattern is removed, %s",
+  async (_, exclude, saved) => {
+    const skills = { include: ['alpha'], exclude };
+    const f = profileFixtures(false, [definition('server', { extends: ['base'], skills })]);
+    await mountProfiles('/profiles/server');
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove alpha' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() =>
+      expect(f.replace).toHaveBeenCalledExactlyOnceWith('server', {
+        description: 'Focus',
+        skills: saved,
+      }),
+    );
+  },
+);
 
 it('keeps a base that others extend and names them', async () => {
   const f = profileFixtures(false, [definition('base')]);

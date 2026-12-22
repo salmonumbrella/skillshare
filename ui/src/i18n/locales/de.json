@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "Nicht im Profil",
   "profileEdit.invalidPattern": "{kind}: ungültiges Muster {pattern}.",
   "profileEdit.extends": "Erweitert {names}",
-  "profileEdit.inherits": "Übernimmt die Skills von {names}",
   "profileEdit.fromBase": "aus {name}",
   "profileEdit.childHint": "Einschlussmuster ergänzen die geerbten Skills, Ausschlussmuster entfernen daraus.",
   "profileEdit.inUse": "Das Profil {name} kann nicht gelöscht werden: {children} erweitern es.",

@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "프로필에 없음",
   "profileEdit.invalidPattern": "{kind}: 잘못된 패턴 {pattern}.",
   "profileEdit.extends": "{names} 확장",
-  "profileEdit.inherits": "{names}의 스킬을 상속합니다",
   "profileEdit.fromBase": "{name}에서",
   "profileEdit.childHint": "포함 패턴은 상속한 스킬에 추가하고 제외 패턴은 그중에서 뺍니다.",
   "profileEdit.inUse": "프로필 {name}은(는) 삭제할 수 없습니다. {children}에서 확장하고 있습니다.",

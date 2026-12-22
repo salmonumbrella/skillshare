@@ -170,6 +170,11 @@ export default function ProfileEditor({
     }
   };
 
+  // True whether or not a base says anything about skills, which the list response cannot tell.
+  const extendsLine = bases && (
+    <p className="text-sm text-ink-3">{t('profileEdit.extends', { names: bases })}</p>
+  );
+
   return (
     <div className="flex flex-col gap-5">
       {!renaming && error && (
@@ -207,33 +212,23 @@ export default function ProfileEditor({
                   disabled={busy}
                 />
               )}
-              {!specific && (
-                <p className="text-sm text-ink-3">
-                  {bases
-                    ? t('profileEdit.inherits', { names: bases })
-                    : t('profileEdit.passThrough')}
-                </p>
-              )}
+              {!specific &&
+                (extendsLine || (
+                  <p className="text-sm text-ink-3">{t('profileEdit.passThrough')}</p>
+                ))}
               {specific && (
                 <>
-                  {bases &&
-                    (include.length === 0 && exclude.length === 0 ? (
-                      <p className="text-sm text-ink-3">
-                        {t('profileEdit.inherits', { names: bases })}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-ink-3">
-                        {t('profileEdit.extends', { names: bases })}
-                      </p>
-                    ))}
-                  <div className="ss-fld">
-                    <label htmlFor={`${id}-include`}>{t('profileEdit.include')}</label>
-                    <PatternInput
-                      id={`${id}-include`}
-                      patterns={include}
-                      onChange={setInclude}
-                      disabled={busy}
-                    />
+                  <div className="flex flex-col gap-2">
+                    {extendsLine}
+                    <div className="ss-fld">
+                      <label htmlFor={`${id}-include`}>{t('profileEdit.include')}</label>
+                      <PatternInput
+                        id={`${id}-include`}
+                        patterns={include}
+                        onChange={setInclude}
+                        disabled={busy}
+                      />
+                    </div>
                   </div>
                   <div className="ss-fld">
                     <label htmlFor={`${id}-exclude`}>{t('profileEdit.exclude')}</label>

@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "プロファイル外",
   "profileEdit.invalidPattern": "{kind}：パターン {pattern} は無効です。",
   "profileEdit.extends": "{names} を継承",
-  "profileEdit.inherits": "スキルは {names} から継承します",
   "profileEdit.fromBase": "{name} から",
   "profileEdit.childHint": "含めるパターンは継承したスキルに追加し、除外するパターンはそこから取り除きます。",
   "profileEdit.inUse": "プロファイル {name} は削除できません。{children} が継承しています。",

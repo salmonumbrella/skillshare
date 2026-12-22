@@ -13,10 +13,10 @@ export const profileVisible = (data?: ProfilesResponse) =>
   !!data && (data.profiles.length > 0 || data.state !== 'none' || !!data.active || data.pending);
 
 /** A profile that extends others saves only the lists it has: an include it never had would, sent
- * empty, select nothing over bases that name no skills. An explicitly empty list stays. */
+ * empty, select nothing over bases that name no skills. A list it had is sent even when emptied. */
 export function draftSkills(include: string[], exclude: string[], profile?: ProfileDefinition) {
   const keep = (list: string[], saved?: string[] | null) =>
-    !profile?.extends.length || list.length > 0 || saved?.length === 0;
+    !profile?.extends.length || list.length > 0 || saved != null;
   return {
     ...(keep(include, profile?.skills?.include) && { include }),
     ...(keep(exclude, profile?.skills?.exclude) && { exclude }),
@@ -143,14 +143,17 @@ export function profileReason(reason: string, t: ReturnType<typeof useT>, name =
       skill: blocked[2],
       pattern: blocked[3],
     });
-  const unavailable = reason.match(
-    /^active profile "([a-z0-9][a-z0-9_-]{0,63})" is unavailable in .+?: (.+); run 'skillshare profile use <name>' or 'skillshare profile use --none'$/s,
+  // A preview says "is unusable"; sync and switch say the active profile "is unavailable in" a file.
+  const unusable = reason.match(
+    /^(?:active )?profile ("(?:[^"\\]|\\.)*") is (?:unusable|unavailable in .+?): (.+?)(?:; run 'skillshare profile use <name>' or 'skillshare profile use --none')?$/s,
   );
-  if (unavailable)
+  if (unusable) {
+    const broken: string = JSON.parse(unusable[1]);
     return t('profileEdit.unusable', {
-      name: unavailable[1],
-      reason: profileReason(unavailable[2], t, unavailable[1]),
+      name: broken,
+      reason: profileReason(unusable[2], t, broken),
     });
+  }
   const inUse = reason.match(
     /^cannot delete profile "([a-z0-9][a-z0-9_-]{0,63})": extended by (.+)$/s,
   );
@@ -168,12 +171,6 @@ export function profileReason(reason: string, t: ReturnType<typeof useT>, name =
   if (cycle) return t('profileEdit.cycle', { name: JSON.parse(cycle[1]) });
   const unknown = reason.match(/^unknown (?:profile|skills) key (".+")$/s);
   if (unknown) return t('profileEdit.unknownKey', { key: unknown[1] });
-  const unusable = `profile ${q} is unusable: `;
-  if (reason.startsWith(unusable))
-    return t('profileEdit.unusable', {
-      name,
-      reason: profileReason(reason.slice(unusable.length), t, name),
-    });
   if (reason === `profile ${q} already exists`) return t('profileEdit.exists', { name });
   if (reason === `profile ${q} does not exist`) return t('profileEdit.missing', { name });
   if (reason === `cannot delete active profile ${q}`)

@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "No está en el perfil",
   "profileEdit.invalidPattern": "{kind}: patrón {pattern} no válido.",
   "profileEdit.extends": "Extiende {names}",
-  "profileEdit.inherits": "Hereda las habilidades de {names}",
   "profileEdit.fromBase": "de {name}",
   "profileEdit.childHint": "Los patrones de inclusión se suman a las habilidades heredadas; los de exclusión las quitan.",
   "profileEdit.inUse": "No se puede eliminar el perfil {name}: lo extienden {children}.",

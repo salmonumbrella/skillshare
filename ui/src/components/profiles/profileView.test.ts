@@ -211,6 +211,19 @@ it('translates inheritance refusals down to the reason the base gives', () => {
   expect(profileReason('inheritance cycle through profile "base"', translated)).toBe(
     translated('profileEdit.cycle', { name: 'base' }),
   );
+  // A preview names the broken profile itself, whatever name the caller passes.
+  expect(
+    profileReason(
+      'profile "server" is unusable: base profile "ghost" does not exist',
+      translated,
+      'preview',
+    ),
+  ).toBe(
+    translated('profileEdit.unusable', {
+      name: 'server',
+      reason: translated('profileEdit.baseMissing', { name: 'ghost' }),
+    }),
+  );
   expect(
     profileReason(
       `active profile "server" is unavailable in /fixture/config.yaml: base profile "ghost" does not exist; run 'skillshare profile use <name>' or 'skillshare profile use --none'`,

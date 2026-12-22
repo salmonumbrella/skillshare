@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "Não está no perfil",
   "profileEdit.invalidPattern": "{kind}: padrão {pattern} inválido.",
   "profileEdit.extends": "Estende {names}",
-  "profileEdit.inherits": "Herda as habilidades de {names}",
   "profileEdit.fromBase": "de {name}",
   "profileEdit.childHint": "Padrões de inclusão somam às habilidades herdadas; padrões de exclusão retiram delas.",
   "profileEdit.inUse": "Não é possível excluir o perfil {name}: ele é estendido por {children}.",

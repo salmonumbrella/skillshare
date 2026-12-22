@@ -4694,7 +4694,6 @@
   "profileEdit.result.not-in": "Absente du profil",
   "profileEdit.invalidPattern": "{kind} : motif {pattern} invalide.",
   "profileEdit.extends": "Étend {names}",
-  "profileEdit.inherits": "Hérite ses compétences de {names}",
   "profileEdit.fromBase": "de {name}",
   "profileEdit.childHint": "Les motifs d’inclusion s’ajoutent aux compétences héritées ; les motifs d’exclusion en retirent.",
   "profileEdit.inUse": "Impossible de supprimer le profil {name} : il est étendu par {children}.",

@@ -61,7 +61,7 @@ profiles:
 - **Silent base:** a base with no `skills` key, itself or in the profiles it extends, adds nothing. If every base is silent, the profile's own `include` is the whole selection; without an `include` key, it starts from all skills. `skills: {}`, which `profile create` writes without patterns, is not silent: that base selects nothing.
 - **Exclude alone:** with at least one base, `exclude` needs no `include` key.
 - **Broken base:** a missing or unusable base, or a cycle, makes the profile unusable, with a reason such as `base profile "base" does not exist`. If that profile is active, skill sync [refuses until repaired](#state-and-recovery).
-- **Rename and delete:** renaming a base updates every `extends` that lists it. Deleting one is refused while usable profiles extend it: `cannot delete profile "base": extended by laptop, server`.
+- **Rename and delete:** renaming a base updates every `extends` that lists it. Deleting one is refused if a profile that extends it is usable or contains keys this version does not recognize: `cannot delete profile "base": extended by laptop, server`.
 
 `profile show` prints `Extends: base` and marks inherited skills, such as `git__commit (from base)`. The name is the profile whose `include` matched, which can be a base's own base. If several bases select a skill, the first one listed is used. A skill the profile includes itself has no mark.
 

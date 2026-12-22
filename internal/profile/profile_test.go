@@ -344,3 +344,10 @@ func TestMutateRemoveAbsentPattern(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteBaseOfUnknownChild(t *testing.T) {
+	n := section(t, "profiles: {base: {}, child: {extends: [base], future: true}}")
+	if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: "base"}); err == nil || err.Error() != `cannot delete profile "base": extended by child` {
+		t.Fatal(err)
+	}
+}

@@ -220,7 +220,7 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 		}
 		var children []string
 		for name, child := range catalog.Definitions {
-			if child.Usable && slices.Contains(child.Extends, m.Name) {
+			if (child.Usable || child.unknown) && slices.Contains(child.Extends, m.Name) {
 				children = append(children, name)
 			}
 		}

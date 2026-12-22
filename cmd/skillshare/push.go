@@ -257,7 +257,7 @@ func cmdPush(args []string) (err error) {
 		}
 	}
 
-	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
+	sweep := stagingSafetySweep(cfg, source, opts.dryRun)
 	if sweep.hasNotice() {
 		spinner.Stop()
 		sweep.printNotices(source)

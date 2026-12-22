@@ -21,8 +21,9 @@ export interface GitStatus {
   ahead: number;
   /** Upstream commits HEAD lacks as of the last fetch (what a pull brings in); 0 without an upstream. */
   behind: number;
-  // Root-scope hazards (populated only when scope === 'root').
+  /** Subdirectories that would commit as empty submodules, in any scope. */
   nestedRepos: string[];
+  /** config.yaml is in version control; only reported for the root scope. */
   configTracked: boolean;
 }
 

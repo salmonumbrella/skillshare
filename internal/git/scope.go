@@ -13,6 +13,7 @@ import (
 
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/utils"
 )
 
 // WriteScopeGitignore ensures a .gitignore at dir. If none exists it writes a
@@ -588,12 +589,13 @@ func snapshotConfig(path string) (put func() (replaced bool, err error), err err
 // NestedRepos returns subdirectories of dir (relative paths, excluding dir
 // itself) that contain their own .git. Git records such directories as gitlinks
 // (submodules) on commit, silently dropping all of their files — so callers warn
-// about them before staging a root-scope repo. The walk prunes at each match and
+// about them before staging, in every git scope. The walk prunes at each match and
 // skips .git / .git.disabled internals; results are sorted. Repos that git
 // ignores and does not track (such as tracked skill repos in the managed
 // .gitignore block) are left out, because staging never adds them.
 func NestedRepos(dir string) ([]string, error) {
-	root := filepath.Clean(dir)
+	// WalkDir does not enter a symlinked root, and a source folder often is one.
+	root := utils.ResolveSymlink(filepath.Clean(dir))
 	found := make([]string, 0)
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || !d.IsDir() {

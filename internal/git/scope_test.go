@@ -398,6 +398,27 @@ func TestNestedRepos_DetectsSubdirGitOnly(t *testing.T) {
 	}
 }
 
+// A source folder is often a symlink into a dotfiles checkout; git stages what
+// is behind it, so the walk has to follow the root link.
+func TestNestedRepos_FollowsSymlinkedRoot(t *testing.T) {
+	real := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(real, "helper", ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "skills")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	got, err := NestedRepos(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != "helper" {
+		t.Errorf("want [helper], got %v", got)
+	}
+}
+
 // Tracked repos are listed in the managed .gitignore block, so `git add -A`
 // never stages them and they must not block commit/push (issue #820). A nested
 // repo already committed as a gitlink is still staged, so it stays reported.

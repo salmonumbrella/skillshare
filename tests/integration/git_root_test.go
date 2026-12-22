@@ -561,6 +561,49 @@ func TestGitRoot_NestedRepoBlocksCommit(t *testing.T) {
 	}
 }
 
+// The nested-repo check applies to every git scope: a repository cloned into the
+// skills, agents, or extras source would otherwise be pushed as an empty
+// submodule while the push reports success (issue #1514).
+func TestGitRoot_NestedRepoBlocksPushInEveryScope(t *testing.T) {
+	requireWorkingGit(t)
+
+	for _, scope := range []string{"skills", "agents", "extras"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			base := filepath.Dir(sb.ConfigPath)
+			dir := filepath.Join(base, scope)
+			grMkdir(t, dir)
+			cfg := "sources:\n  skills: " + filepath.Join(base, "skills") + "\ntargets: {}\n"
+			if scope != "skills" { // skills is the default scope
+				cfg = "git_root: " + scope + "\n" + cfg
+			}
+			sb.WriteConfig(cfg)
+
+			remote := testutil.SetupBareRemoteRepo(t, t.TempDir())
+			testutil.RunGit(t, dir, "init")
+			testutil.ConfigureGitUser(t, dir)
+			testutil.RunGit(t, dir, "remote", "add", "origin", remote)
+
+			helper := filepath.Join(dir, "helper")
+			grWrite(t, filepath.Join(helper, "SKILL.md"), "# helper\n")
+			testutil.RunGit(t, helper, "init")
+			testutil.ConfigureGitUser(t, helper)
+			testutil.RunGit(t, helper, "add", "-A")
+			testutil.RunGit(t, helper, "commit", "-m", "helper")
+
+			result := sb.RunCLI("push", "-m", "t")
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "Nested git repositories")
+
+			if refs := testutil.RunGit(t, remote, "for-each-ref"); refs != "" {
+				t.Errorf("nothing must be pushed, got refs:\n%s", refs)
+			}
+		})
+	}
+}
+
 // A root-scope dry-run must be strictly read-only: it must not run
 // `git rm --cached config.yaml`. Regression test for the sweep mutating the
 // repo before the dry-run check.

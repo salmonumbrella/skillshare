@@ -323,6 +323,52 @@ func TestHandleGitCommit_NestedRepo_Blocked(t *testing.T) {
 	}
 }
 
+// Outside the root scope the dashboard reports, blocks, and disables nested
+// repos too (issue #1514).
+func TestHandleGit_NestedRepo_EveryScope(t *testing.T) {
+	for _, scope := range []string{"skills", "agents", "extras"} {
+		t.Run(scope, func(t *testing.T) {
+			s, src := newTestServer(t)
+			setServerGitRoot(t, scope, src)
+			if err := s.reloadConfig(); err != nil {
+				t.Fatal(err)
+			}
+			dir := config.ScopeDir(s.cfg, scope)
+			if err := os.MkdirAll(filepath.Join(dir, "vendored", ".git"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			initServerGitRepo(t, dir)
+
+			serve := func(method, path, body string) *httptest.ResponseRecorder {
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, httptest.NewRequest(method, path, strings.NewReader(body)))
+				return rr
+			}
+
+			var status gitStatusResponse
+			if err := json.Unmarshal(serve(http.MethodGet, "/api/git/status", "").Body.Bytes(), &status); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if strings.Join(status.NestedRepos, ",") != "vendored" {
+				t.Errorf("nestedRepos = %v, want [vendored]", status.NestedRepos)
+			}
+
+			rr := serve(http.MethodPost, "/api/git/commit", `{"message":"x"}`)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "nested git repositories") {
+				t.Errorf("expected 400 nested-repo block, got %d: %s", rr.Code, rr.Body.String())
+			}
+
+			rr = serve(http.MethodPost, "/api/git/absorb-nested", `{"subdirs":["vendored"]}`)
+			if rr.Code != http.StatusOK {
+				t.Fatalf("expected 200 from absorb-nested, got %d: %s", rr.Code, rr.Body.String())
+			}
+			if _, err := os.Stat(filepath.Join(dir, "vendored", ".git.disabled")); err != nil {
+				t.Errorf("nested .git was not disabled: %v", err)
+			}
+		})
+	}
+}
+
 // A root-scope dry-run must be strictly read-only — it must not untrack
 // config.yaml (no `git rm --cached`). Regression for the guard mutating the
 // repo before the dry-run branch.

@@ -856,3 +856,49 @@ func TestProfilesAPI_SyncReportsDefinitionCompletion(t *testing.T) {
 		}
 	}
 }
+
+func TestProfilesAPI_Inheritance(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		f := newProfileRouteFixture(t, project)
+		data, err := os.ReadFile(f.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		profileFixtureWrite(t, f.path, string(data)+"  child: {extends: [work]}\n")
+		profileDefinitionRequest(t, f, http.MethodPut, "/api/profiles/child", `{"skills":{"exclude":["beta"]}}`, false)
+		rr := projectRequest(t, f.server, http.MethodGet, "/api/profiles", "")
+		type profileRow struct {
+			Name     string
+			Extends  []string
+			Selected int
+		}
+		var list struct{ Profiles []profileRow }
+		if err := json.Unmarshal(rr.Body.Bytes(), &list); err != nil || !slices.ContainsFunc(list.Profiles, func(row profileRow) bool {
+			return row.Name == "child" && slices.Equal(row.Extends, []string{"work"}) && row.Selected == 1
+		}) {
+			t.Fatal(rr.Body.String(), err)
+		}
+		rr = projectRequest(t, f.server, http.MethodPost, "/api/profiles/preview", `{"name":"child","skills":{"include":["beta"]}}`)
+		var draft struct {
+			Selected []string
+			Origins  map[string]string
+		}
+		if err := json.Unmarshal(rr.Body.Bytes(), &draft); err != nil || !slices.Equal(draft.Selected, []string{"alpha", "beta"}) || !maps.Equal(draft.Origins, map[string]string{"alpha": "work"}) {
+			t.Fatal(rr.Body.String(), err)
+		}
+		if out := profileDefinitionRequest(t, f, http.MethodDelete, "/api/profiles/work", "", true); out.Code != "profile_in_use" {
+			t.Fatal(out)
+		}
+	}
+}
+
+func TestProfilesAPI_PreviewUnavailable(t *testing.T) {
+	f := newProfileRouteFixture(t, false)
+	for _, name := range []string{"missing", "broken"} {
+		rr := projectRequest(t, f.server, http.MethodPost, "/api/profiles/preview", fmt.Sprintf(`{"name":%q}`, name))
+		var out profileRouteReply
+		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != http.StatusConflict || out.Code != "profile_unavailable" {
+			t.Errorf("%s: %d %s %v", name, rr.Code, rr.Body.String(), err)
+		}
+	}
+}

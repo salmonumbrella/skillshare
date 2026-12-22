@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 
 	"skillshare/internal/config"
 	"skillshare/internal/profile"
@@ -38,6 +39,7 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.Sort(names)
 	type row struct {
+		Extends     []string                `json:"extends"`
 		Name        string                  `json:"name"`
 		Description string                  `json:"description"`
 		Skills      *profile.SkillSelection `json:"skills"`
@@ -54,7 +56,7 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 		if unmatched == nil {
 			unmatched = []string{}
 		}
-		rows = append(rows, row{Name: name, Description: d.Description, Skills: d.Skills, Selected: len(preview.Selected), Unmatched: unmatched, Usable: d.Usable, Reason: d.Reason})
+		rows = append(rows, row{Name: name, Extends: append([]string{}, d.Extends...), Description: d.Description, Skills: d.Skills, Selected: len(preview.Selected), Unmatched: unmatched, Usable: d.Usable, Reason: d.Reason})
 	}
 	info := v.Info(discovery.Skills)
 	if info == nil {
@@ -191,6 +193,11 @@ func (s *Server) handleMutateProfile(w http.ResponseWriter, r *http.Request) {
 func (s *Server) mutateProfile(w http.ResponseWriter, r *http.Request, mutations []profile.Mutation) {
 	change, err := profileapply.Mutate(r.Context(), s.profileScope(), mutations...)
 	if err != nil {
+		var used *profile.InUseError
+		if errors.As(err, &used) {
+			writeCodedError(w, http.StatusConflict, "profile_in_use", err.Error(), map[string]string{"name": used.Name, "children": strings.Join(used.Children, ", ")})
+			return
+		}
 		if writeProfileError(w, err, nil) {
 			return
 		}
@@ -243,18 +250,31 @@ func (s *Server) handleProfileSkills(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePreviewProfile(w http.ResponseWriter, r *http.Request) {
-	_, skills, ok := decodeProfileDraft(w, r)
+	body, skills, ok := decodeProfileDraft(w, r)
 	if !ok {
-		return
-	}
-	draft := profile.Definition{Name: "preview", Skills: skills, Usable: true}
-	if err := profile.ValidateDefinition(draft); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	v, err := profileapply.Load(s.profileScope())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	draft := profile.Definition{Name: "preview", Usable: true}
+	if len(body.Name) > 0 {
+		var name string
+		if json.Unmarshal(body.Name, &name) != nil || name == "" {
+			writeError(w, http.StatusBadRequest, "name must be a non-empty string")
+			return
+		}
+		if err := v.Candidate(name).ActiveProfileError(); err != nil {
+			writeProfileError(w, err, nil)
+			return
+		}
+		draft = v.Catalog.Definitions[name]
+	}
+	draft.Skills = skills
+	if err := profile.ValidateDefinition(draft); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	discovery, err := v.Discover()
@@ -275,7 +295,8 @@ func (s *Server) handlePreviewProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, struct {
-		Selected  []string `json:"selected"`
-		Unmatched []string `json:"unmatched"`
-	}{append([]string{}, preview.Selected...), append([]string{}, preview.Unmatched...)})
+		Origins   map[string]string `json:"origins"`
+		Selected  []string          `json:"selected"`
+		Unmatched []string          `json:"unmatched"`
+	}{preview.Origins, append([]string{}, preview.Selected...), append([]string{}, preview.Unmatched...)})
 }

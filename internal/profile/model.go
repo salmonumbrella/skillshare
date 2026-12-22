@@ -20,6 +20,8 @@ type SkillSelection struct {
 
 type Definition struct {
 	Name, Description string
+	Extends           []string
+	bases             []Definition
 	Skills            *SkillSelection
 	Usable            bool
 	Reason            string
@@ -33,17 +35,21 @@ type Catalog struct {
 }
 
 type SelectionPreview struct {
+	Origins                            map[string]string
 	Selected, Unmatched, InertExcludes []string
 }
 
 // Preview lists the selected names and include patterns that match no name.
 func Preview(d Definition, names []string) (SelectionPreview, error) {
-	var result SelectionPreview
+	result := SelectionPreview{Origins: map[string]string{}}
 	if !d.Usable {
 		return result, fmt.Errorf("profile %q is unusable: %s", d.Name, d.Reason)
 	}
 	for _, name := range names {
-		if d.Selects(name) {
+		if selected, origin := d.decision(name, nil); selected {
+			if origin != "" && origin != d.Name {
+				result.Origins[name] = origin
+			}
 			result.Selected = append(result.Selected, name)
 		}
 	}
@@ -54,7 +60,7 @@ func Preview(d Definition, names []string) (SelectionPreview, error) {
 	if err != nil {
 		return result, err
 	}
-	if len(include) == 0 {
+	if len(include) == 0 && len(d.Extends) == 0 {
 		result.InertExcludes = exclude
 	}
 	for _, p := range include {
@@ -89,21 +95,48 @@ func ValidateDefinition(d Definition) error {
 	if d.Skills == nil {
 		return nil
 	}
-	if d.Skills.ExcludePresent && !d.Skills.IncludePresent {
+	if len(d.Extends) == 0 && d.Skills.ExcludePresent && !d.Skills.IncludePresent {
 		return fmt.Errorf("profile %q: exclude requires an include; add include: [\"*\"]", d.Name)
 	}
 	_, _, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
 	return err
 }
 
-// Selects applies the profile's additional empty-include rule.
 func (d Definition) Selects(name string) bool {
-	if !d.Usable {
-		return false
+	selected, _ := d.decision(name, nil)
+	return selected
+}
+
+// Only failed branches need deduplication: the first success decides origin.
+func (d Definition) decision(name string, seen map[string]bool) (bool, string) {
+	if !d.Usable || seen[d.Name] {
+		return false, ""
 	}
-	if d.Skills == nil {
-		return true
+	if seen != nil {
+		seen[d.Name] = true
 	}
-	include, exclude, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
-	return err == nil && len(include) > 0 && pattern.Match(name, include, exclude)
+	if d.Skills != nil {
+		include, exclude, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
+		if _, blocked := pattern.FirstMatch(name, exclude); err != nil || blocked {
+			return false, ""
+		}
+		if _, own := pattern.FirstMatch(name, include); own {
+			return true, d.Name
+		}
+		if len(d.bases) == 0 {
+			return len(d.Extends) > 0 && !d.Skills.IncludePresent && len(include) == 0, ""
+		}
+	}
+	if len(d.bases) == 0 {
+		return true, ""
+	}
+	if seen == nil {
+		seen = make(map[string]bool)
+	}
+	for _, base := range d.bases {
+		if selected, origin := base.decision(name, seen); selected {
+			return true, origin
+		}
+	}
+	return false, ""
 }

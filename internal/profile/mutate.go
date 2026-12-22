@@ -63,7 +63,8 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 	} else if index < 0 {
 		return nil, change, fmt.Errorf("profile %q does not exist", m.Name)
 	}
-	d := Parse(copy).Definitions[m.Name]
+	catalog := Parse(copy)
+	d := catalog.Definitions[m.Name]
 	switch m.Op {
 	case "create", "edit", "replace":
 		if !d.Usable {
@@ -77,7 +78,7 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 			replacement := *m.Replacement
 			replacement.IncludePresent = replacement.IncludePresent || replacement.Include != nil
 			replacement.ExcludePresent = replacement.ExcludePresent || replacement.Exclude != nil
-			if err := ValidateDefinition(Definition{Name: m.Name, Skills: &replacement}); err != nil {
+			if err := ValidateDefinition(Definition{Name: m.Name, Extends: d.Extends, Skills: &replacement}); err != nil {
 				return nil, change, err
 			}
 			skills := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
@@ -91,6 +92,9 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 				name   string
 				values []string
 			}{{"include", replacement.Include}, {"exclude", replacement.Exclude}} {
+				if field.name == "include" && len(d.Extends) > 0 && !replacement.IncludePresent {
+					continue
+				}
 				if field.name == "exclude" && !replacement.ExcludePresent {
 					continue
 				}
@@ -124,7 +128,7 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 			return nil, change, fmt.Errorf("profile %q: %s", m.Name, updated.Reason)
 		}
 		change.Changed = m.Op == "create" || !equalNodes(node, copy)
-		change.NeedsSync = change.Changed && active == m.Name
+		change.NeedsSync = change.Changed && catalog.dependsOn(active, m.Name)
 	case "add-skills", "remove-skills":
 		// Refuse the whole batch before editing any name, even if an exact
 		// exclude also matches a name blocked by a glob.
@@ -160,7 +164,7 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 					}
 					result = "added"
 				} else {
-					if d.Skills == nil {
+					if d.Skills == nil && len(d.Extends) == 0 {
 						editList(skills, "include", []string{"*"}, nil)
 					}
 					removeExactSkill(skills, "include", name)
@@ -177,7 +181,7 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 			return nil, Change{Active: active}, fmt.Errorf("profile %q: %s", m.Name, updated.Reason)
 		}
 		change.Changed = !equalNodes(node, copy)
-		change.NeedsSync = change.Changed && active == m.Name
+		change.NeedsSync = change.Changed && catalog.dependsOn(active, m.Name)
 	case "rename":
 		if err := ValidateName(m.NewName); err != nil {
 			return nil, change, err
@@ -189,6 +193,23 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 			return nil, change, fmt.Errorf("profile %q already exists", m.NewName)
 		}
 		copy.Content[index].Value = m.NewName
+		for i := 1; i < len(copy.Content); i += 2 {
+			entry := copy.Content[i]
+			if entry.Kind != yaml.MappingNode {
+				continue
+			}
+			if j := nodeIndex(entry, "extends"); j >= 0 {
+				list := entry.Content[j+1]
+				if list.Kind != yaml.SequenceNode {
+					continue
+				}
+				for _, ref := range list.Content {
+					if ref.Tag == "!!str" && ref.Value == m.Name {
+						ref.Value = m.NewName
+					}
+				}
+			}
+		}
 		change.Changed = true
 		if active == m.Name {
 			change.Active = m.NewName
@@ -196,6 +217,16 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 	case "delete":
 		if active == m.Name {
 			return nil, change, fmt.Errorf("cannot delete active profile %q", m.Name)
+		}
+		var children []string
+		for name, child := range catalog.Definitions {
+			if slices.Contains(child.Extends, m.Name) {
+				children = append(children, name)
+			}
+		}
+		if len(children) > 0 {
+			slices.Sort(children)
+			return nil, change, &InUseError{Name: m.Name, Children: children}
 		}
 		copy.Content = append(copy.Content[:index], copy.Content[index+2:]...)
 		change.Changed = true
@@ -277,4 +308,29 @@ func equalNodes(a, b *yaml.Node) bool {
 	x, err1 := yaml.Marshal(a)
 	y, err2 := yaml.Marshal(b)
 	return err1 == nil && err2 == nil && string(x) == string(y)
+}
+
+type InUseError struct {
+	Name     string
+	Children []string
+}
+
+func (e *InUseError) Error() string {
+	return fmt.Sprintf("cannot delete profile %q: extended by %s", e.Name, strings.Join(e.Children, ", "))
+}
+
+func (c Catalog) dependsOn(active, name string) bool {
+	seen := map[string]bool{}
+	var visit func(string) bool
+	visit = func(current string) bool {
+		if current == name {
+			return true
+		}
+		if seen[current] {
+			return false
+		}
+		seen[current] = true
+		return slices.ContainsFunc(c.Definitions[current].Extends, visit)
+	}
+	return visit(active)
 }

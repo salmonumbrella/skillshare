@@ -3,6 +3,7 @@ package profile
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"gopkg.in/yaml.v3"
@@ -34,7 +35,49 @@ func Parse(node *yaml.Node) Catalog {
 		}
 		c.Definitions[d.Name] = d
 	}
+	c.resolveBases()
 	return c
+}
+
+// Resolve once per definition, sharing the resolved subtrees of diamonds.
+func (c Catalog) resolveBases() {
+	visiting, done := map[string]bool{}, map[string]bool{}
+	var visit func(string) Definition
+	visit = func(name string) Definition {
+		d := c.Definitions[name]
+		if done[name] || (!d.Usable && !d.unknown) {
+			return d
+		}
+		visiting[name] = true
+		for _, parent := range d.Extends {
+			if _, ok := c.Definitions[parent]; !ok {
+				d.Usable, d.unknown, d.Reason = false, false, fmt.Sprintf("base profile %q does not exist", parent)
+				break
+			}
+			if visiting[parent] {
+				d.Usable, d.unknown, d.Reason = false, false, fmt.Sprintf("inheritance cycle through profile %q", parent)
+				break
+			}
+			base := visit(parent)
+			if !base.Usable {
+				d.Usable, d.unknown, d.Reason = false, base.unknown, fmt.Sprintf("base profile %q is unusable: %s", parent, base.Reason)
+				if !base.unknown {
+					break
+				}
+				continue
+			}
+			if base.Skills != nil || len(base.bases) > 0 {
+				d.bases = append(d.bases, base)
+			}
+		}
+		visiting[name], done[name] = false, true
+		c.Definitions[name] = d
+		return d
+	}
+	// Stable traversal keeps cycle diagnostics consistent across reads.
+	for _, name := range slices.Sorted(maps.Keys(c.Definitions)) {
+		visit(name)
+	}
 }
 
 // ValidateSection rejects invalid definitions when a user submits new config.
@@ -43,12 +86,7 @@ func ValidateSection(node *yaml.Node) error {
 	if c.Reason != "" {
 		return fmt.Errorf("%s", c.Reason)
 	}
-	names := make([]string, 0, len(c.Definitions))
-	for name := range c.Definitions {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(c.Definitions)) {
 		if d := c.Definitions[name]; !d.Usable && !d.unknown {
 			return fmt.Errorf("profile %q: %s", name, d.Reason)
 		}
@@ -69,6 +107,12 @@ func parseDefinition(d *Definition, node *yaml.Node) error {
 		}
 		seen[key] = true
 		switch key {
+		case "extends":
+			names, err := stringList("extends", value)
+			if err != nil {
+				return err
+			}
+			d.Extends = names
 		case "description":
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
 				return fmt.Errorf("description must be a string")
@@ -115,15 +159,9 @@ func parseSkills(skills *SkillSelection, node *yaml.Node) error {
 			}
 			continue
 		}
-		if value.Kind != yaml.SequenceNode {
-			return fmt.Errorf("skills.%s must be a list of strings", key)
-		}
-		values := make([]string, 0, len(value.Content))
-		for _, item := range value.Content {
-			if item.Kind != yaml.ScalarNode || item.Tag != "!!str" {
-				return fmt.Errorf("skills.%s must be a list of strings", key)
-			}
-			values = append(values, item.Value)
+		values, err := stringList("skills."+key, value)
+		if err != nil {
+			return err
 		}
 		if key == "include" {
 			skills.Include, skills.IncludePresent = values, true
@@ -132,4 +170,18 @@ func parseSkills(skills *SkillSelection, node *yaml.Node) error {
 		}
 	}
 	return unknown
+}
+
+func stringList(field string, value *yaml.Node) ([]string, error) {
+	if value.Kind != yaml.SequenceNode {
+		return nil, fmt.Errorf("%s must be a list of strings", field)
+	}
+	values := make([]string, 0, len(value.Content))
+	for _, item := range value.Content {
+		if item.Kind != yaml.ScalarNode || item.Tag != "!!str" {
+			return nil, fmt.Errorf("%s must be a list of strings", field)
+		}
+		values = append(values, item.Value)
+	}
+	return values, nil
 }

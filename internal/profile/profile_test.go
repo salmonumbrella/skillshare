@@ -247,3 +247,64 @@ func TestMutateDeletesUnusableProfile(t *testing.T) {
 		t.Fatalf("delete unusable profile: %v", err)
 	}
 }
+
+func TestProfileInheritance(t *testing.T) {
+	n := section(t, `profiles:
+  child: {extends: [silent, left, right], skills: {include: [local, restored], exclude: [old]}}
+  left: {extends: [base], skills: {include: [shared]}}
+  right: {extends: [base], skills: {include: [shared, extra]}}
+  base: {skills: {include: [core, old, restored], exclude: [restored]}}
+  silent: {}
+  narrow: {extends: [silent], skills: {include: [local]}}
+  wide: {extends: [silent], skills: {exclude: [old]}}
+  inherited: {extends: [base], skills: {exclude: [old]}}
+`)
+	c := Parse(n)
+	p, err := Preview(c.Definitions["child"], []string{"core", "old", "local", "restored", "shared", "extra", "other"})
+	if err != nil || !slices.Equal(p.Selected, []string{"core", "local", "restored", "shared", "extra"}) || len(p.Origins) != 3 || p.Origins["core"] != "base" || p.Origins["shared"] != "left" || p.Origins["extra"] != "right" {
+		t.Fatal(p, err)
+	}
+	if c.Definitions["narrow"].Selects("other") || !c.Definitions["wide"].Selects("other") || c.Definitions["wide"].Selects("old") {
+		t.Fatal(c)
+	}
+	p, err = Preview(c.Definitions["inherited"], []string{"core", "old"})
+	if err != nil || len(p.InertExcludes) != 0 || !slices.Equal(p.Selected, []string{"core"}) {
+		t.Fatal(p, err)
+	}
+}
+
+func TestProfileBrokenBases(t *testing.T) {
+	for _, raw := range []string{"", "base: {extends: [child]}", "base: {skills: {include: [1]}}", "base: {extends: [base]}"} {
+		n := section(t, "profiles:\n  child: {extends: [base]}\n  "+raw+"\n")
+		if d := Parse(n).Definitions["child"]; d.Usable || !strings.Contains(d.Reason, "base") || ValidateSection(n) == nil {
+			t.Fatal(d)
+		}
+	}
+	n := section(t, "profiles: {child: {extends: [base]}, base: {mcp: {}}}")
+	if Parse(n).Definitions["child"].Usable || ValidateSection(n) != nil {
+		t.Fatal(Parse(n))
+	}
+}
+
+func TestProfileBaseMutations(t *testing.T) {
+	n := section(t, "profiles: {base: {skills: {include: [a,b]}}, child: {extends: [base]}, leaf: {extends: [child]}}")
+	if _, _, err := Mutate(n, "leaf", Mutation{Op: "delete", Name: "base"}); err == nil || !strings.Contains(err.Error(), "child") {
+		t.Fatal(err)
+	}
+	n, _, err := Mutate(n, "leaf", Mutation{Op: "rename", Name: "base", NewName: "new"})
+	if err != nil || !Parse(n).Definitions["leaf"].Selects("a") {
+		t.Fatal(err)
+	}
+	n, ch, err := Mutate(n, "leaf", Mutation{Op: "edit", Name: "new", AddInclude: []string{"c"}})
+	if err != nil || !ch.NeedsSync || !Parse(n).Definitions["leaf"].Selects("c") {
+		t.Fatal(ch, err)
+	}
+	n, ch, err = Mutate(n, "leaf", Mutation{Op: "remove-skills", Name: "child", Skills: []string{"a"}})
+	if err != nil || !ch.NeedsSync {
+		t.Fatal(ch, err)
+	}
+	d := Parse(n).Definitions["child"]
+	if d.Skills.IncludePresent || d.Selects("a") || !d.Selects("b") || d.Selects("other") {
+		t.Fatal(d)
+	}
+}

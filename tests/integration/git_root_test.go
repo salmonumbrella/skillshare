@@ -567,8 +567,21 @@ func TestGitRoot_NestedRepoBlocksCommit(t *testing.T) {
 func TestGitRoot_NestedRepoBlocksPushInEveryScope(t *testing.T) {
 	requireWorkingGit(t)
 
-	for _, scope := range []string{"skills", "agents", "extras"} {
-		t.Run(scope, func(t *testing.T) {
+	for _, tc := range []struct {
+		scope   string
+		gitlink bool
+	}{
+		{"skills", false},
+		{"agents", false},
+		{"extras", false},
+		{"skills", true},
+	} {
+		scope := tc.scope
+		name := scope
+		if tc.gitlink {
+			name += "/existing-gitlink"
+		}
+		t.Run(name, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
 
@@ -582,23 +595,40 @@ func TestGitRoot_NestedRepoBlocksPushInEveryScope(t *testing.T) {
 			sb.WriteConfig(cfg)
 
 			remote := testutil.SetupBareRemoteRepo(t, t.TempDir())
-			testutil.RunGit(t, dir, "init")
-			testutil.ConfigureGitUser(t, dir)
-			testutil.RunGit(t, dir, "remote", "add", "origin", remote)
+			initLocalRepoWithRemotePull(t, dir, remote)
 
 			helper := filepath.Join(dir, "helper")
 			grWrite(t, filepath.Join(helper, "SKILL.md"), "# helper\n")
 			testutil.RunGit(t, helper, "init")
 			testutil.ConfigureGitUser(t, helper)
-			testutil.RunGit(t, helper, "add", "-A")
-			testutil.RunGit(t, helper, "commit", "-m", "helper")
+			commitAll(t, helper, "helper")
 
+			if tc.gitlink {
+				commitAll(t, dir, "older push")
+				testutil.RunGit(t, dir, "push", "-u", "origin", "HEAD")
+				if entry := testutil.RunGit(t, remote, "ls-tree", "HEAD", "helper"); !strings.HasPrefix(entry, "160000 commit ") {
+					t.Fatalf("expected gitlink, got %q", entry)
+				}
+			}
+			before := testutil.RunGit(t, remote, "for-each-ref")
 			result := sb.RunCLI("push", "-m", "t")
 			result.AssertFailure(t)
 			result.AssertAnyOutputContains(t, "Nested git repositories")
 
-			if refs := testutil.RunGit(t, remote, "for-each-ref"); refs != "" {
-				t.Errorf("nothing must be pushed, got refs:\n%s", refs)
+			if refs := testutil.RunGit(t, remote, "for-each-ref"); refs != before {
+				t.Fatalf("blocked push changed remote refs from %q to %q", before, refs)
+			}
+
+			result.AssertAnyOutputContains(t, fmt.Sprintf(`git -C "%s" rm -r --cached --ignore-unmatch -- "helper"`, dir))
+			result.AssertAnyOutputContains(t, fmt.Sprintf(`mv "%s/.git" "<a path outside the git root>"`, helper))
+			testutil.RunGit(t, dir, "rm", "-r", "--cached", "--ignore-unmatch", "--", "helper")
+			if err := os.Rename(filepath.Join(helper, ".git"), filepath.Join(base, "helper.git")); err != nil {
+				t.Fatal(err)
+			}
+
+			sb.RunCLI("push", "-m", "recover helper").AssertSuccess(t)
+			if files := testutil.RunGit(t, remote, "ls-tree", "-r", "--name-only", "HEAD", "--", "helper"); files != "helper/SKILL.md" {
+				t.Errorf("remote helper files = %q, want only helper/SKILL.md", files)
 			}
 		})
 	}

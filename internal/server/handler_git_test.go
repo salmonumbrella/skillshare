@@ -339,26 +339,20 @@ func TestHandleGit_NestedRepo_EveryScope(t *testing.T) {
 			}
 			initServerGitRepo(t, dir)
 
-			serve := func(method, path, body string) *httptest.ResponseRecorder {
-				rr := httptest.NewRecorder()
-				s.handler.ServeHTTP(rr, httptest.NewRequest(method, path, strings.NewReader(body)))
-				return rr
-			}
-
 			var status gitStatusResponse
-			if err := json.Unmarshal(serve(http.MethodGet, "/api/git/status", "").Body.Bytes(), &status); err != nil {
+			if err := json.Unmarshal(serve(t, s, http.MethodGet, "/api/git/status", "").Body.Bytes(), &status); err != nil {
 				t.Fatalf("decode: %v", err)
 			}
 			if strings.Join(status.NestedRepos, ",") != "vendored" {
 				t.Errorf("nestedRepos = %v, want [vendored]", status.NestedRepos)
 			}
 
-			rr := serve(http.MethodPost, "/api/git/commit", `{"message":"x"}`)
+			rr := serve(t, s, http.MethodPost, "/api/git/commit", `{"message":"x"}`)
 			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "nested git repositories") {
 				t.Errorf("expected 400 nested-repo block, got %d: %s", rr.Code, rr.Body.String())
 			}
 
-			rr = serve(http.MethodPost, "/api/git/absorb-nested", `{"subdirs":["vendored"]}`)
+			rr = serve(t, s, http.MethodPost, "/api/git/absorb-nested", `{"subdirs":["vendored"]}`)
 			if rr.Code != http.StatusOK {
 				t.Fatalf("expected 200 from absorb-nested, got %d: %s", rr.Code, rr.Body.String())
 			}

@@ -313,7 +313,7 @@ export default function ProfileEditor({
                     {preview.selected.map((skill) => (
                       <div key={skill} className="ss-r text-sm">
                         <span className="min-w-0 flex-1 break-all font-mono">{skill}</span>
-                        {preview.origins[skill] && (
+                        {Object.hasOwn(preview.origins, skill) && (
                           <span className="ss-tag">
                             {t('profileEdit.fromBase', { name: preview.origins[skill] })}
                           </span>

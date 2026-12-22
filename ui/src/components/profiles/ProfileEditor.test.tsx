@@ -195,9 +195,15 @@ it.each<[string, ProfileDefinition['skills'], object]>([
   ['an explicitly empty include', { include: [], exclude: null }, { skills: { include: [] } }],
 ])('saves a child with %s without giving it new lists', async (_, skills, saved) => {
   const f = profileFixtures(false, [definition('server', { extends: ['base'], skills })]);
-  f.preview.mockResolvedValue({ origins: { alpha: 'base' }, selected: ['alpha'], unmatched: [] });
+  f.preview.mockResolvedValue({
+    origins: { alpha: 'base' },
+    selected: ['alpha', 'constructor'],
+    unmatched: [],
+  });
   await mountProfiles('/profiles/server');
   expect(await screen.findByText('from base')).toBeInTheDocument();
+  // `constructor` has no origin, though every object has a property of that name.
+  expect(screen.getAllByText(/^from /)).toHaveLength(1);
   expect(screen.getByText('Extends base')).toBeInTheDocument();
   expect(f.preview).toHaveBeenLastCalledWith({ name: 'server', ...saved });
   const save = screen.getByRole('button', { name: 'Save profile' });

@@ -143,34 +143,18 @@ export function profileReason(reason: string, t: ReturnType<typeof useT>, name =
       skill: blocked[2],
       pattern: blocked[3],
     });
-  // A preview says "is unusable"; sync and switch say the active profile "is unavailable in" a file.
-  const unusable = reason.match(
-    /^(?:active )?profile ("(?:[^"\\]|\\.)*") is (?:unusable|unavailable in .+?): (.+?)(?:; run 'skillshare profile use <name>' or 'skillshare profile use --none')?$/s,
-  );
-  if (unusable) {
-    const broken: string = JSON.parse(unusable[1]);
-    return t('profileEdit.unusable', {
-      name: broken,
-      reason: profileReason(unusable[2], t, broken),
-    });
-  }
   const inUse = reason.match(
     /^cannot delete profile "([a-z0-9][a-z0-9_-]{0,63})": extended by (.+)$/s,
   );
   if (inUse) return t('profileEdit.inUse', { name: inUse[1], children: inUse[2] });
-  const base = reason.match(
-    /^base profile ("(?:[^"\\]|\\.)*") (does not exist|is unusable: (.+))$/s,
-  );
-  if (base) {
-    const parent: string = JSON.parse(base[1]);
-    return base[3]
-      ? t('profileEdit.baseUnusable', { name: parent, reason: profileReason(base[3], t, parent) })
-      : t('profileEdit.baseMissing', { name: parent });
-  }
-  const cycle = reason.match(/^inheritance cycle through profile ("(?:[^"\\]|\\.)*")$/s);
-  if (cycle) return t('profileEdit.cycle', { name: JSON.parse(cycle[1]) });
   const unknown = reason.match(/^unknown (?:profile|skills) key (".+")$/s);
   if (unknown) return t('profileEdit.unknownKey', { key: unknown[1] });
+  const unusable = `profile ${q} is unusable: `;
+  if (reason.startsWith(unusable))
+    return t('profileEdit.unusable', {
+      name,
+      reason: profileReason(reason.slice(unusable.length), t, name),
+    });
   if (reason === `profile ${q} already exists`) return t('profileEdit.exists', { name });
   if (reason === `profile ${q} does not exist`) return t('profileEdit.missing', { name });
   if (reason === `cannot delete active profile ${q}`)

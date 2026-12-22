@@ -895,10 +895,14 @@ func TestProfilesAPI_Inheritance(t *testing.T) {
 
 func TestProfilesAPI_PreviewUnavailable(t *testing.T) {
 	f := newProfileRouteFixture(t, false)
-	for _, name := range []string{"missing", "broken"} {
+	for name, reason := range map[string]string{
+		"missing": "not defined",
+		"broken":  `unknown profile key "future"`,
+	} {
 		rr := projectRequest(t, f.server, http.MethodPost, "/api/profiles/preview", fmt.Sprintf(`{"name":%q}`, name))
 		var out profileRouteReply
-		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != http.StatusConflict || out.Code != "profile_unavailable" {
+		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != http.StatusConflict || out.Code != "profile_unavailable" ||
+			out.Error != fmt.Sprintf(`profile %q is unusable: %s`, name, reason) {
 			t.Errorf("%s: %d %s %v", name, rr.Code, rr.Body.String(), err)
 		}
 	}

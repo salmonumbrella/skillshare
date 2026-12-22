@@ -266,11 +266,15 @@ func (s *Server) handlePreviewProfile(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "name must be a non-empty string")
 			return
 		}
-		if err := v.Candidate(name).ActiveProfileError(); err != nil {
-			writeProfileError(w, err, nil)
+		var ok bool
+		draft, ok = v.Catalog.Definitions[name]
+		if !ok {
+			draft.Reason = "not defined"
+		}
+		if !draft.Usable {
+			writeCodedError(w, http.StatusConflict, "profile_unavailable", fmt.Sprintf("profile %q is unusable: %s", name, draft.Reason), nil)
 			return
 		}
-		draft = v.Catalog.Definitions[name]
 	}
 	draft.Skills = skills
 	if err := profile.ValidateDefinition(draft); err != nil {

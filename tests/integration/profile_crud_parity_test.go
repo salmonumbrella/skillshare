@@ -26,15 +26,30 @@ func profileTwinTree(t *testing.T, root string) map[string]string {
 	t.Helper()
 	tree := make(map[string]string)
 	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil { return err }
-		rel, err := filepath.Rel(root, path); if err != nil { return err }
-		if rel == "." { return nil }
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		if rel == "." {
+			return nil
+		}
 		key := filepath.ToSlash(rel) + "|" + info.Mode().String()
-		if info.Mode().IsRegular() { data, err := os.ReadFile(path); if err != nil { return err }; key += "|" + string(data) }
+		if info.Mode().IsRegular() {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			key += "|" + string(data)
+		}
 		tree[rel] = key
 		return nil
 	})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	return tree
 }
 
@@ -104,8 +119,8 @@ func TestProfiles_DefinitionCLIAPIParity(t *testing.T) {
 	}{
 		{[]string{"create", "draft"}, http.MethodPost, "/api/profiles", `{"name":"draft"}`, false},
 		{[]string{"edit", "draft", "--description", "Focus", "--add-include", "alpha"}, http.MethodPut, "/api/profiles/draft", `{"description":"Focus","skills":{"include":["alpha"]}}`, false},
-		{[]string{"add", "draft", "beta"}, http.MethodPost, "/api/profiles/draft/skills", `{"add":["beta"]}`, false},
-		{[]string{"remove", "draft", "alpha"}, http.MethodPost, "/api/profiles/draft/skills", `{"remove":["alpha"]}`, false},
+		{[]string{"edit", "draft", "--add-include", "beta"}, http.MethodPost, "/api/profiles/draft/skills", `{"add":["beta"]}`, false},
+		{[]string{"edit", "draft", "--remove-include", "alpha"}, http.MethodPost, "/api/profiles/draft/skills", `{"remove":["alpha"]}`, false},
 		{[]string{"rename", "draft", "saved"}, http.MethodPut, "/api/profiles/draft", `{"name":"saved"}`, false},
 		{[]string{"edit", "a", "--remove-include", "alpha", "--add-include", "beta", "--add-include", "missing-*"}, http.MethodPut, "/api/profiles/a", `{"skills":{"include":["beta","missing-*"]}}`, false},
 		{[]string{"rename", "a", "renamed"}, http.MethodPut, "/api/profiles/a", `{"name":"renamed"}`, false},

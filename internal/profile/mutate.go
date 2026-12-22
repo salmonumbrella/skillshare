@@ -15,8 +15,8 @@ type Mutation struct {
 	Description       *string
 
 	AddInclude, RemoveInclude, AddExclude, RemoveExclude []string
-	Skills                                             []string
-	Replacement                                        *SkillSelection
+	Skills                                               []string
+	Replacement                                          *SkillSelection
 }
 
 type Change struct {
@@ -81,6 +81,12 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 				return nil, change, err
 			}
 			skills := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			// Keep the same flow/block layout as an incremental CLI edit.
+			var previous *yaml.Node
+			if i := nodeIndex(entry, "skills"); i >= 0 {
+				previous = entry.Content[i+1]
+				skills.Style = previous.Style & yaml.FlowStyle
+			}
 			for _, field := range []struct {
 				name   string
 				values []string
@@ -89,6 +95,11 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 					continue
 				}
 				list := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+				if previous != nil && previous.Kind == yaml.MappingNode {
+					if i := nodeIndex(previous, field.name); i >= 0 {
+						list.Style = previous.Content[i+1].Style & yaml.FlowStyle
+					}
+				}
 				for _, value := range field.values {
 					list.Content = append(list.Content, scalar(value))
 				}

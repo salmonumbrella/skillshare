@@ -1,6 +1,6 @@
 # Profiles
 
-Profiles select deployed skills without uninstalling source skills. They are separate from `audit --profile` security policies.
+Profiles select deployed skills without uninstalling source skills, and optionally MCP servers, hooks and plugins. Agents and extras are not part of a profile. They are separate from `audit --profile` security policies.
 
 ```bash
 skillshare profile list --json
@@ -21,13 +21,20 @@ Use `-g` or `-p` to choose a config. Definitions are shared YAML under `profiles
 profiles:
   base:
     skills: {include: ['git__*', 'docs__*'], exclude: [git__release]}
+    mcp: {include: [docs-search]}
+    hooks: {include: [format]}
+    plugins: {include: [review]}
   laptop:
     extends: [base]
     skills: {include: ['frontend__*']}
+    mcp: {include: [browser]}
   server:
     extends: [base]
     skills: {include: [deploy, git__release], exclude: ['docs__*']}
+    mcp: {include: [sentry]}
 ```
+
+Rules apply to `skills`, `mcp`, `hooks` and `plugins` separately:
 
 - Start with every skill any base selects, add own `include`, then drop own `exclude`. A base's exclude narrows only that base, so a child can include the skill again.
 - A base with no `skills` key, itself or in its own bases, adds nothing. If all bases are silent, own `include` is the whole selection; with no `include` key, start from all skills. An explicit `skills: {}` makes a base non-silent. It selects nothing without `extends`, selects all skills if it extends only silent bases, and otherwise inherits the selection from its non-silent bases.
@@ -35,6 +42,16 @@ profiles:
 - A missing, unusable or cyclic base makes the child unusable; `profile show` gives the reason. Fix the YAML, or switch away if it is active.
 - Rename updates every `extends`. Delete refuses and lists dependent profiles that are usable or contain keys this version does not recognize.
 - `profile show` prints `skill (from base)` for inherited skills; JSON rows have `extends` and `origins`.
+
+## MCP servers, hooks and plugins
+
+`mcp`, `hooks` and `plugins` take `include`/`exclude` like `skills`, matching server, `hooks.entries` and plugin package names. Edit the YAML; pattern flags change only `skills`.
+
+- A kind neither the profile nor its bases mention is unrestricted. Profiles only narrow: they never enable a disabled hook or plugin or add targets. `mcp.projects` and `hooks.projects` entries stay.
+- Apply with `skillshare sync --all` (MCP, hooks) or `skillshare sync --all --plugins`; `profile use` alone switches only skills.
+- Sync removes what Skillshare wrote. An edited server or hook is kept as a conflict that blocks the sync. After the user agrees, `sync mcp --replace-entry TARGET:SERVER` removes the server; `hooks sync NAME --replace` leaves an Agent hook in place and stops managing it, but rewrites the Git hooks file.
+- A left-out plugin is uninstalled at the next plugin sync and its package stays in the config. Preview with `sync plugins --dry-run --json`. Cursor and Antigravity bindings without a `source` stay installed and cannot be left out.
+- `profile show` lists each restricted kind; JSON has `kinds` with `selected`, `origins`, `unmatched`, `retained`, `error`.
 
 ## Editing and switching
 
@@ -44,7 +61,7 @@ profiles:
 
 A refused switch changes no state or target. An incomplete switch leaves the new active name pending and exits nonzero; retry `skillshare sync`. Modified managed copies and unmanaged collisions are kept. `--discard-edits` snapshots and verifies each listed modified copy and rechecks before deletion; it cannot discard unmanaged content. Ordinary `sync --discard-edits` uses the same rule while a profile or pending switch exists. Text and JSON report snapshot paths, retention and restore commands. Collect authored changes when they should become source content.
 
-Reads/dry runs create no lock. Non-dry operations retain an empty local lock file and its directories even on refusal; never delete it to bypass a running command. Unavailable active state refuses skill operations; repair with `profile use <name>` or `profile use --none`. Older binaries ignore the local selection and may drop definitions when saving. No-profile behavior stays unchanged except copy output fingerprint bookkeeping.
+Reads/dry runs create no lock. Non-dry operations retain an empty local lock file and its directories even on refusal; never delete it to bypass a running command. Unavailable active state refuses skill operations and MCP, hook and plugin sync; repair with `profile use <name>` or `profile use --none`. Older binaries ignore the local selection and may drop definitions when saving. No-profile behavior stays unchanged except copy output fingerprint bookkeeping.
 
 ## Dashboard workflow
 

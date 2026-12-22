@@ -197,6 +197,7 @@ rules with the hooks each one ignores; removing a rule asks first.
 Declarations live in `hooks.entries` in the selected Skillshare config. A name
 identifies one entry; its `bindings` select receiving Agents and contain their
 native definitions. An empty bindings map keeps the entry in Skillshare only.
+An active [profile](/docs/reference/commands/profile#kinds) can limit which entries sync on this machine.
 
 ```yaml
 hooks:

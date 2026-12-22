@@ -2,12 +2,13 @@
 sidebar_position: 4
 ---
 
-# Work with skill profiles
+# Work with profiles
 
-Profiles save named selections of installed skills. Switching changes which skills
-reach this configuration's tools; it keeps source skills available for editing,
-updating and auditing. Profiles are separate from security policies used by
-`audit --profile`.
+Profiles save named selections of installed skills, and optionally of
+[MCP servers, hooks and plugins](#kinds). Switching changes what reaches this
+configuration's tools; it keeps source skills available for editing, updating and
+auditing. Agents and extras are the same under every profile. Profiles are separate
+from security policies used by `audit --profile`.
 
 ## Choose the scope {#scope}
 
@@ -45,7 +46,7 @@ with an empty include are inert until an include is added again.
 
 ## Build on another profile {#extend}
 
-When machines share most of their skills, put the shared part in one profile and
+When machines share most of their setup, put the shared part in one profile and
 list it under `extends` in the others. Edit the config file to add it; there is no
 command flag for it:
 
@@ -55,24 +56,41 @@ profiles:
     skills:
       include: ['git__*', 'docs__*']
       exclude: [git__release]
+    mcp:
+      include: [docs-search]
+    hooks:
+      include: [format]
+    plugins:
+      include: [review]
   laptop:
     extends: [base]
     skills:
       include: ['frontend__*']
+    mcp:
+      include: [browser]
   server:
     extends: [base]
     skills:
       include: [deploy, git__release]
       exclude: ['docs__*']
+    mcp:
+      include: [sentry]
 ```
 
-`laptop` gets everything `base` selects plus the frontend skills. `server` adds
-`deploy`, adds back the `git__release` that `base` leaves out, and drops the docs
-skills. Run `skillshare profile use laptop` on one machine and
-`skillshare profile use server` on the other. A later change to `base` reaches each
-machine once it has the updated config and runs `skillshare sync`.
+`laptop` gets everything `base` selects plus the frontend skills and the `browser`
+MCP server. `server` adds `deploy` and the `sentry` MCP server, adds back the
+`git__release` that `base` leaves out, and drops the docs skills. Both get only the
+`format` hook and the `review` plugin. On the server, run:
 
-`skillshare profile show server` marks each skill that came from a base:
+```bash
+skillshare profile use server
+skillshare sync --all --plugins
+```
+
+`profile use` switches the skills; the sync applies the rest. A later change to `base`
+reaches each machine once it has the updated config and runs the same sync.
+
+`skillshare profile show server` marks each name that came from a base:
 
 ```text
 Extends: base
@@ -80,10 +98,36 @@ Include: [deploy git__release]; exclude: [docs__*]
 deploy
 git__commit (from base)
 git__release
+hooks: 1 selected
+format (from base)
+mcp: 2 selected
+docs-search (from base)
+sentry
+plugins: 1 selected
+review (from base)
 ```
 
 See [the full rules](/docs/reference/commands/profile#extends) for several bases,
 bases without a `skills` section and broken bases.
+
+## Select MCP servers, hooks and plugins {#kinds}
+
+Add `mcp`, `hooks` or `plugins` to a profile in the config file, as above. Each lists
+names from this config and accepts the same patterns as `skills`. A kind that neither
+the profile nor its bases mention is not restricted.
+
+A profile only narrows what the config already delivers. It doesn't turn on a disabled
+hook or plugin or give a server new targets, and entries under `mcp.projects` and
+`hooks.projects` keep syncing.
+
+After a switch, `skillshare sync --all` adds and removes MCP servers and hooks. Add
+`--plugins` for plugins: one the profile leaves out is uninstalled at that sync, stays
+in the config, and is installed again when a profile selects it.
+
+Sync removes only what Skillshare wrote. If you edited a server or hook that the
+profile leaves out, sync keeps it and stops with a conflict until you settle it. See
+[the full rules](/docs/reference/commands/profile#kinds), including the imported
+plugins a profile can't leave out.
 
 ## Assign from Skills {#assign}
 
@@ -124,6 +168,7 @@ shown with a reason instead of opening an editor that might overwrite them.
 Use the profile picker in the dashboard header to preview a switch. Target filters
 still apply after the profile selection. Only this scope's enabled merge/copy
 skill targets participate; symlink targets and other resource kinds stay separate.
+MCP servers, hooks and plugins change at the [next sync that covers them](#kinds).
 
 A modified managed copy requires snapshot-first consent before it can be
 discarded. An empty selection has its own confirmation. Collect edits into source

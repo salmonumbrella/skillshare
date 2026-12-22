@@ -230,6 +230,10 @@ skillshare mcp edit docs --target claude   # bring it back
   off somewhere.
 - `mcp list` shows such a server as `kept no targets`.
 
+To choose servers per machine instead, list them in a
+[profile](/docs/reference/commands/profile#kinds). Sync then writes only the servers the
+active profile selects, and removes the others it wrote.
+
 For Grok, names must start with a letter or underscore, contain only letters,
 digits, hyphens and single underscores, and cannot end with an underscore.
 Names such as `company-docs` work across all supported clients.

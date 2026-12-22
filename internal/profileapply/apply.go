@@ -18,7 +18,16 @@ import (
 var ErrRefused = errors.New("profile switch refused")
 var ErrIncomplete = errors.New("profile switch not fully applied")
 
-type Refusal struct{ Reason string }
+type Refusal struct {
+	Reason string
+	Kind   string
+}
+
+const (
+	RefusalLocked  = "locked"
+	RefusalEmpty   = "empty"
+	RefusalBlocked = "blocked"
+)
 
 func (e *Refusal) Error() string { return e.Reason }
 func (e *Refusal) Unwrap() error { return ErrRefused }
@@ -97,7 +106,7 @@ func lockedView(ctx context.Context, scope Scope, dryRun, required bool) (*View,
 		}
 		unlock, err = profile.Lock(ctx, lockPath)
 		if err != nil {
-			return nil, func() {}, refusal(err.Error())
+			return nil, func() {}, &Refusal{Kind: RefusalLocked, Reason: err.Error()}
 		}
 	}
 	v, err := Load(scope)
@@ -228,12 +237,12 @@ func Apply(ctx context.Context, req Request) (out Result, retErr error) {
 			p, _ := profile.Preview(d, enabledNames(discovery.Skills))
 			unmatched = p.Unmatched
 		}
-		return out, refusal(fmt.Sprintf("profile %q selects no enabled skills; unmatched patterns: %s; use --allow-empty to confirm", req.Name, strings.Join(unmatched, ", ")))
+		return out, &Refusal{Kind: RefusalEmpty, Reason: fmt.Sprintf("profile %q selects no enabled skills; unmatched patterns: %s; use --allow-empty to confirm", req.Name, strings.Join(unmatched, ", "))}
 	}
 	var modified []ssync.EntryChange
 	for _, entry := range out.Blocked {
 		if entry.Class != ssync.EntryModifiedCopy || !req.DiscardEdits {
-			return out, refusal(fmt.Sprintf("%s/%s: %s; use skillshare collect, or --discard-edits for modified managed copies", entry.Target, entry.Entry, entry.Reason))
+			return out, &Refusal{Kind: RefusalBlocked, Reason: fmt.Sprintf("%s/%s: %s; use skillshare collect, or --discard-edits for modified managed copies", entry.Target, entry.Entry, entry.Reason)}
 		}
 		modified = append(modified, entry)
 	}

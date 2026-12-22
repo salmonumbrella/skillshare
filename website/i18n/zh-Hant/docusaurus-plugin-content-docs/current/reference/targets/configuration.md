@@ -1337,4 +1337,4 @@ targets:
 
 全域與專案設定都支援 `profiles:`。定義可共享；active/pending 依正規化設定路徑存於本機 `ProjectStateDir()/profiles`，Windows 上也在共享 git root 之外。遵循 `SKILLSHARE_CONFIG`，指向同一設定的符號連結共用狀態；移動設定或另一個 checkout 使用獨立狀態。註解及未知鍵會保留，但包含未知鍵的定義在此版本無法使用。舊版本忽略本機選擇，儲存設定時可能遺失定義。
 
-`skills` 鍵省略時不限制；`skills: {}` 與空白或僅空格 include 不選擇任何技能。exclude 必須有 include 鍵；明確的 `include: []` 配合 exclude 有效，但排除不生效。
+`skills` 鍵省略時不限制；`skills: {}` 與空白或僅空格 include 不選擇任何技能。exclude 必須有 include 鍵；明確的 `include: []` 配合 exclude 有效，但排除不生效。以上規則適用於沒有 `extends` 的定義；`extends: [base]` 會以其他 profile 的選擇為基礎，[規則有所不同](/docs/reference/commands/profile#extends)。

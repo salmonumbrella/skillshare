@@ -375,6 +375,12 @@ func WithSkillSync(ctx context.Context, req SyncRequest) (out Result, retErr err
 			}
 			out.Selection.Pending = false
 		}
+		if !req.SkipProfileValidation {
+			out.Profile = v.Info(executed.Skills)
+			if out.Profile != nil {
+				out.Profile.Pending = out.Selection.Pending
+			}
+		}
 		if req.After != nil {
 			if err := req.After(v, &out); err != nil {
 				return out, err

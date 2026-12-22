@@ -140,7 +140,10 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		"folder_conflicts": syncOut.folderConflicts,
 		"path_overlap":     syncOut.pathOverlap,
 		"path_overlaps":    syncOut.pathOverlaps,
-		"profile":          profileOut.Selection,
+	}
+	if profileOut.Profile != nil && body.Kind != kindAgent && body.Project == "" {
+		resp["profile"] = profileOut.Profile
+		resp["profileComplete"] = profileOut.Complete
 	}
 	if len(syncOut.skills) > 0 {
 		if contextCost := s.computeContextCost(syncOut.skills); contextCost != nil {

@@ -103,11 +103,16 @@ const CopyToLinkReason = "copy mode copy (sync replaces with link)"
 // repository in it is the user's too: the hash and copy mode both leave .git out.
 // ignorePatterns are the effective patterns the copy was made under.
 func (m *Manifest) OwnsCopy(name, dir string, ignorePatterns []string) bool {
-	return m.copyUnedited(name, dir, ignorePatterns) && !hasGitDir(dir)
+	return m.matchesCopy(name, dir, ignorePatterns, true) && !hasGitDir(dir)
 }
 
-// copyUnedited is OwnsCopy for the files sync copied, whatever .git holds.
+// Migration must compare against the source checksum so rewritten prefixed
+// copies go through the source freshness check in symlink_migrate.go.
 func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool {
+	return m.matchesCopy(name, dir, ignorePatterns, false)
+}
+
+func (m *Manifest) matchesCopy(name, dir string, ignorePatterns []string, useOutput bool) bool {
 	if m == nil {
 		return false
 	}
@@ -116,7 +121,7 @@ func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool 
 		return false
 	}
 	sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns))
-	if output := m.OutputChecksums[name]; output != "" {
+	if output := m.OutputChecksums[name]; useOutput && output != "" {
 		recorded = output
 	}
 	return err == nil && sum == recorded

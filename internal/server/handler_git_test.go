@@ -353,11 +353,8 @@ func TestHandleGit_NestedRepo_EveryScope(t *testing.T) {
 			}
 
 			rr = serve(t, s, http.MethodPost, "/api/git/absorb-nested", `{"subdirs":["vendored"]}`)
-			if rr.Code != http.StatusOK {
-				t.Fatalf("expected 200 from absorb-nested, got %d: %s", rr.Code, rr.Body.String())
-			}
-			if _, err := os.Stat(filepath.Join(dir, "vendored", ".git.disabled")); err != nil {
-				t.Errorf("nested .git was not disabled: %v", err)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "nested repos can only be disabled at the root scope") {
+				t.Fatalf("expected root-scope rejection, got %d: %s", rr.Code, rr.Body.String())
 			}
 		})
 	}

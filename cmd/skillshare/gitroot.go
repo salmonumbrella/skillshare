@@ -57,6 +57,7 @@ func resolveGitRoot(cfg *config.Config, spinner *ui.Spinner) (string, error) {
 
 // sweepResult reports what the pre-staging safety sweep changed or found.
 type sweepResult struct {
+	rootScope       bool
 	configUntracked bool     // config.yaml was (or, on dry-run, would be) untracked
 	ignoreRepair    bool     // dry-run: .gitignore would gain a config.yaml rule
 	nested          []string // subdirs (relative) that have their own .git
@@ -110,7 +111,8 @@ func stagingSafetySweep(cfg *config.Config, dir string, dryRun bool) sweepResult
 	if nested, err := gitops.NestedRepos(dir); err == nil {
 		res.nested = nested
 	}
-	if cfg.GitRoot != "root" {
+	res.rootScope = cfg.GitRoot == "root"
+	if !res.rootScope {
 		return res
 	}
 	if dryRun {
@@ -146,14 +148,12 @@ func (r sweepResult) printNotices(dir string) {
 		lines = append(lines,
 			"",
 			"Their files will NOT be tracked. Disable each nested repo, then retry:",
+			fmt.Sprintf(`  git -C "%s" rm -r -f --cached --ignore-unmatch -- "<dir>"`, dir),
+			fmt.Sprintf(`  mv "%s/<dir>/.git" "<a path outside the git root>"`, dir),
 		)
-		for _, sub := range r.nested {
-			lines = append(lines,
-				fmt.Sprintf("  git -C \"%s\" rm -r -f --cached --ignore-unmatch -- \"%s\"", dir, sub),
-				fmt.Sprintf("  mv \"%s/%s/.git\" \"<a path outside the git root>\"", dir, sub),
-			)
+		if r.rootScope {
+			lines = append(lines, "(or use one-click disable on the web UI Git Sync page)")
 		}
-		lines = append(lines, "(or use one-click disable on the web UI Git Sync page)")
 		ui.WarningBox("Nested git repositories found", lines...)
 	}
 }

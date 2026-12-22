@@ -599,7 +599,7 @@ func TestDisableNestedRepo_RenamesAndRefusesClobber(t *testing.T) {
 }
 
 func TestDisableNestedRepo_DropsStaleGitlink(t *testing.T) {
-	for _, state := range []string{"committed", "staged"} {
+	for _, state := range []string{"committed", "staged", "locked"} {
 		t.Run(state, func(t *testing.T) {
 			dir := t.TempDir()
 			gitExec(t, dir, "init")
@@ -626,6 +626,19 @@ func TestDisableNestedRepo_DropsStaleGitlink(t *testing.T) {
 
 			if !isGitlink(dir, "skills") {
 				t.Fatal("setup failed: skills should be a gitlink before disabling")
+			}
+
+			if state == "locked" {
+				if err := os.WriteFile(filepath.Join(dir, ".git", "index.lock"), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := DisableNestedRepo(dir, "skills"); err == nil {
+					t.Error("expected removal to fail with a locked index")
+				}
+				if nested, err := NestedRepos(dir); err != nil || strings.Join(nested, ",") != "skills" {
+					t.Errorf("nested repos = %v, want [skills] (err %v)", nested, err)
+				}
+				return
 			}
 
 			if err := DisableNestedRepo(dir, "skills"); err != nil {

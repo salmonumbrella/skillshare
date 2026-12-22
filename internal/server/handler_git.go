@@ -606,9 +606,9 @@ type absorbNestedRequest struct {
 	Subdirs []string `json:"subdirs"`
 }
 
-// handleAbsorbNested disables nested git repos in the git scope directory by
-// renaming each <sub>/.git to <sub>/.git.disabled, so the directory's files get
-// tracked normally instead of as an empty submodule. Global mode only; each
+// handleAbsorbNested disables nested git repos under the root scope by renaming
+// each <sub>/.git to <sub>/.git.disabled, so the directory's files get tracked
+// normally instead of as an empty submodule. Global mode + root scope only; each
 // subdir must match a currently-detected nested repo (this also blocks path
 // traversal).
 func (s *Server) handleAbsorbNested(w http.ResponseWriter, r *http.Request) {
@@ -634,10 +634,11 @@ func (s *Server) handleAbsorbNested(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	src, ok := s.gitSource(w)
-	if !ok {
+	if s.cfg.GitRoot != "root" {
+		writeError(w, http.StatusBadRequest, "nested repos can only be disabled at the root scope")
 		return
 	}
+	src := s.cfg.EffectiveGitRoot()
 
 	allowed := make(map[string]bool)
 	if nested, err := git.NestedRepos(src); err == nil {

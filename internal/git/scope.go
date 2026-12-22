@@ -645,9 +645,6 @@ func DisableNestedRepo(dir, sub string) error {
 	if _, err := os.Stat(disabled); err == nil {
 		return fmt.Errorf("%s/.git.disabled already exists; resolve it manually", sub)
 	}
-	if err := os.Rename(gitDir, disabled); err != nil {
-		return err
-	}
 	if err := ensureGitignoreEntry(dir, ".git.disabled"); err != nil {
 		return err
 	}
@@ -656,9 +653,11 @@ func DisableNestedRepo(dir, sub string) error {
 	if IsRepo(dir) && isGitlink(dir, sub) {
 		cmd := gitenv.Command("rm", "-f", "--cached", "-q", "--", sub)
 		cmd.Dir = dir
-		_ = cmd.Run()
+		if err := cmd.Run(); err != nil {
+			return err
+		}
 	}
-	return nil
+	return os.Rename(gitDir, disabled)
 }
 
 // isGitlink reports whether the repo at dir records sub as a gitlink (an

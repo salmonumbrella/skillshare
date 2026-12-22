@@ -553,6 +553,7 @@ func TestGitRoot_NestedRepoBlocksCommit(t *testing.T) {
 	result := sb.RunCLI("commit", "-m", "x")
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "Nested git repositories")
+	result.AssertAnyOutputContains(t, "one-click disable")
 
 	// Nothing must have been committed beyond the initial commit.
 	count := testutil.RunGit(t, base, "rev-list", "--count", "HEAD")
@@ -619,8 +620,11 @@ func TestGitRoot_NestedRepoBlocksPushInEveryScope(t *testing.T) {
 				t.Fatalf("blocked push changed remote refs from %q to %q", before, refs)
 			}
 
-			result.AssertAnyOutputContains(t, fmt.Sprintf(`git -C "%s" rm -r -f --cached --ignore-unmatch -- "helper"`, dir))
-			result.AssertAnyOutputContains(t, fmt.Sprintf(`mv "%s/.git" "<a path outside the git root>"`, helper))
+			result.AssertAnyOutputContains(t, fmt.Sprintf(`git -C "%s" rm -r -f --cached --ignore-unmatch -- "<dir>"`, dir))
+			result.AssertAnyOutputContains(t, fmt.Sprintf(`mv "%s/<dir>/.git" "<a path outside the git root>"`, dir))
+			if strings.Contains(result.Stdout+result.Stderr, "one-click disable") {
+				t.Error("non-root scope advertised one-click disable")
+			}
 			testutil.RunGit(t, dir, "rm", "-r", "-f", "--cached", "--ignore-unmatch", "--", "helper")
 			if err := os.Rename(filepath.Join(helper, ".git"), filepath.Join(base, "helper.git")); err != nil {
 				t.Fatal(err)

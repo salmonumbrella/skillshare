@@ -227,3 +227,57 @@ it.each<[string, ProfileDefinition['skills'], object, boolean?]>([
     }),
   );
 });
+
+it('shows what each restricted kind selects, without claiming a selected plugin is left out', async () => {
+  const f = profileFixtures(false, [definition('server', { extends: ['base'], skills: null })]);
+  f.preview.mockResolvedValue({
+    origins: {},
+    selected: ['alpha'],
+    unmatched: [],
+    kinds: {
+      mcp: {
+        selected: ['constructor', 'sentry'],
+        origins: { sentry: 'base' },
+        unmatched: ['missing-*'],
+      },
+      hooks: { selected: [], origins: {}, unmatched: [], error: 'hooks must be a mapping' },
+      plugins: {
+        selected: ['demo'],
+        origins: {},
+        unmatched: [],
+        retained: ['demo/cursor', 'legacy/cursor'],
+      },
+    },
+  });
+  await mountProfiles('/profiles/server');
+
+  const mcp = within(await screen.findByRole('region', { name: 'MCP servers' }));
+  expect(mcp.getByText('Selected: 2')).toBeInTheDocument();
+  expect(mcp.getByText('sentry').nextElementSibling).toHaveTextContent('from base');
+  // `constructor` has no origin, though every object has a property of that name.
+  expect(mcp.getByText('constructor').nextElementSibling).toBeNull();
+  expect(mcp.getByText('Unmatched patterns: missing-*')).toBeInTheDocument();
+
+  const hooks = within(screen.getByRole('region', { name: 'Hooks' }));
+  expect(hooks.getByText('hooks must be a mapping')).toBeInTheDocument();
+  expect(hooks.queryByText(/selected/i)).toBeNull();
+
+  const plugins = within(screen.getByRole('region', { name: 'Plugins' }));
+  expect(plugins.getByText(/does not uninstall these.*: legacy\/cursor$/)).toBeInTheDocument();
+  expect(plugins.queryByText(/demo\/cursor/)).toBeNull();
+});
+
+it('adds no section for a kind the profile does not restrict', async () => {
+  const f = profileFixtures();
+  f.preview.mockResolvedValue({
+    origins: {},
+    selected: ['alpha'],
+    unmatched: [],
+    kinds: { mcp: { selected: [], origins: {}, unmatched: [] } },
+  });
+  await mountProfiles('/profiles/work');
+  const mcp = within(await screen.findByRole('region', { name: 'MCP servers' }));
+  expect(mcp.getByText('Nothing selected')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Hooks' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Plugins' })).toBeNull();
+});

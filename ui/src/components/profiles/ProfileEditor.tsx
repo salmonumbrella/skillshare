@@ -1,7 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, type ProfileDefinition, type ProfilePreviewResult } from '../../api/client';
+import {
+  api,
+  type ProfileDefinition,
+  type ProfileKindPreview,
+  type ProfilePreviewResult,
+} from '../../api/client';
 import { useT } from '../../i18n';
 import { invalidate } from '../../lib/queryEvents';
 import Button from '../Button';
@@ -12,6 +17,45 @@ import { Input } from '../Input';
 import SyncPreviewModal from '../SyncPreviewModal';
 import PatternInput from '../targets/PatternInput';
 import { draftSkills, profileReason } from './profileView';
+
+const kindTitles = [
+  ['mcp', 'profileEdit.mcpServers'],
+  ['hooks', 'hooks.title'],
+  ['plugins', 'plugins.title'],
+] as const;
+
+function SelectionList({
+  selection: { selected, origins, unmatched },
+  empty,
+}: {
+  selection: Pick<ProfileKindPreview, 'selected' | 'origins' | 'unmatched'>;
+  empty: string;
+}) {
+  const t = useT();
+  return (
+    <>
+      {selected.length > 0 ? (
+        <div className="ss-list max-h-64 overflow-y-auto">
+          {selected.map((name) => (
+            <div key={name} className="ss-r text-sm">
+              <span className="min-w-0 flex-1 break-all font-mono">{name}</span>
+              {Object.hasOwn(origins, name) && (
+                <span className="ss-tag">{t('profileEdit.fromBase', { name: origins[name] })}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-ink-3">{empty}</p>
+      )}
+      {unmatched.length > 0 && (
+        <div className="ss-note warn [overflow-wrap:anywhere]">
+          {t('profileEdit.unmatched', { patterns: unmatched.join(', ') })}
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function ProfileEditor({
   profile,
@@ -297,7 +341,7 @@ export default function ProfileEditor({
           </div>
         </div>
         {editable && (
-          <div className="rp !flex-none md:!flex-1">
+          <div className="rp !flex-none md:!flex-1 flex flex-col gap-5">
             <section aria-label={t('profileEdit.selected')} className="flex flex-col gap-2">
               <h2 className="ss-h2">{t('profileEdit.selected')}</h2>
               {previewing && (
@@ -309,29 +353,39 @@ export default function ProfileEditor({
                   <p className="text-xs text-ink-3">
                     {t('profiles.count', { count: preview.selected.length })}
                   </p>
-                  <div className="ss-list max-h-64 overflow-y-auto">
-                    {preview.selected.map((skill) => (
-                      <div key={skill} className="ss-r text-sm">
-                        <span className="min-w-0 flex-1 break-all font-mono">{skill}</span>
-                        {Object.hasOwn(preview.origins, skill) && (
-                          <span className="ss-tag">
-                            {t('profileEdit.fromBase', { name: preview.origins[skill] })}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  {preview.selected.length === 0 && (
-                    <p className="text-sm text-ink-3">{t('profileEdit.noneSelected')}</p>
-                  )}
-                  {preview.unmatched.length > 0 && (
-                    <div className="ss-note warn">
-                      {t('profileEdit.unmatched', { patterns: preview.unmatched.join(', ') })}
-                    </div>
-                  )}
+                  <SelectionList selection={preview} empty={t('profileEdit.noneSelected')} />
                 </>
               )}
             </section>
+            {preview?.kinds && <p className="text-xs text-ink-3">{t('profileEdit.configHint')}</p>}
+            {kindTitles.map(([kind, title]) => {
+              const entries = preview?.kinds?.[kind];
+              if (!entries) return null;
+              // Only a left-out plugin is kept for having no source; a selected one stays anyway.
+              const kept = (entries.retained ?? []).filter(
+                (binding) => !entries.selected.includes(binding.slice(0, binding.lastIndexOf('/'))),
+              );
+              return (
+                <section key={kind} aria-label={t(title)} className="flex flex-col gap-2">
+                  <h2 className="ss-h2">{t(title)}</h2>
+                  {entries.error ? (
+                    <div className="ss-note bad [overflow-wrap:anywhere]">{entries.error}</div>
+                  ) : (
+                    <>
+                      <p className="text-xs text-ink-3">
+                        {t('profileEdit.selectedCount', { count: entries.selected.length })}
+                      </p>
+                      <SelectionList selection={entries} empty={t('profileEdit.nothingSelected')} />
+                      {kept.length > 0 && (
+                        <div className="ss-note inf [overflow-wrap:anywhere]">
+                          {t('profileEdit.retained', { bindings: kept.join(', ') })}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </section>
+              );
+            })}
           </div>
         )}
       </div>

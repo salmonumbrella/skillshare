@@ -73,7 +73,22 @@ export interface ProfileMutationResult {
   skills: { name: string; result: 'added' | 'already-in' | 'removed' | 'not-in' }[] | null;
 }
 
+export type ProfileKind = 'mcp' | 'hooks' | 'plugins';
+
+export interface ProfileKindPreview {
+  selected: string[];
+  /** As in `ProfilePreviewResult`. */
+  origins: Record<string, string>;
+  unmatched: string[];
+  /** Every `plugin/target` with no source to reinstall it from, selected or not. */
+  retained?: string[];
+  /** Why the config's entries of this kind cannot be read. */
+  error?: string;
+}
+
 export interface ProfilePreviewResult {
+  /** Only the kinds the profile restricts. */
+  kinds?: Partial<Record<ProfileKind, ProfileKindPreview>>;
   /** The base each inherited name came from; the profile's own names are absent. */
   origins: Record<string, string>;
   selected: string[];

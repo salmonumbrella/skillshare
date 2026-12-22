@@ -257,6 +257,7 @@ func TestProfileInheritance(t *testing.T) {
   silent: {}
   narrow: {extends: [silent], skills: {include: [local]}}
   wide: {extends: [silent], skills: {exclude: [old]}}
+  leaf: {extends: [wide], skills: {include: [local]}}
   inherited: {extends: [base], skills: {exclude: [old]}}
 `)
 	c := Parse(n)
@@ -266,6 +267,10 @@ func TestProfileInheritance(t *testing.T) {
 	}
 	if c.Definitions["narrow"].Selects("other") || !c.Definitions["wide"].Selects("other") || c.Definitions["wide"].Selects("old") {
 		t.Fatal(c)
+	}
+	p, err = Preview(c.Definitions["leaf"], []string{"local", "old", "other"})
+	if err != nil || !slices.Equal(p.Selected, []string{"local", "other"}) || len(p.Origins) != 1 || p.Origins["other"] != "wide" {
+		t.Fatal(p, err)
 	}
 	p, err = Preview(c.Definitions["inherited"], []string{"core", "old"})
 	if err != nil || len(p.InertExcludes) != 0 || !slices.Equal(p.Selected, []string{"core"}) {

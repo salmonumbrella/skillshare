@@ -19,6 +19,7 @@ it('hides an unused picker, keeps unavailable state repairable, and orders unusa
     profiles: ['z', 'a'].map((name) => ({
       name,
       description: name,
+      extends: [],
       skills: null,
       selected: 2,
       unmatched: [],
@@ -189,4 +190,37 @@ it('leaves changed preview diagnostic templates verbatim', () => {
   ]) {
     expect(profileReason(reason, translated)).toBe(reason);
   }
+});
+
+it('translates inheritance refusals down to the reason the base gives', () => {
+  expect(profileReason('base profile "ghost" does not exist', translated, 'server')).toBe(
+    translated('profileEdit.baseMissing', { name: 'ghost' }),
+  );
+  expect(
+    profileReason(
+      'base profile "mid" is unusable: base profile "ghost" does not exist',
+      translated,
+      'server',
+    ),
+  ).toBe(
+    translated('profileEdit.baseUnusable', {
+      name: 'mid',
+      reason: translated('profileEdit.baseMissing', { name: 'ghost' }),
+    }),
+  );
+  expect(profileReason('inheritance cycle through profile "base"', translated)).toBe(
+    translated('profileEdit.cycle', { name: 'base' }),
+  );
+  expect(
+    profileReason(
+      `active profile "server" is unavailable in /fixture/config.yaml: base profile "ghost" does not exist; run 'skillshare profile use <name>' or 'skillshare profile use --none'`,
+      translated,
+      'preview',
+    ),
+  ).toBe(
+    translated('profileEdit.unusable', {
+      name: 'server',
+      reason: translated('profileEdit.baseMissing', { name: 'ghost' }),
+    }),
+  );
 });

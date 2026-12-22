@@ -12,6 +12,7 @@ export const definition = (
 ): ProfileDefinition => ({
   name,
   description: 'Focus',
+  extends: [],
   skills: { include: ['alpha'], exclude: [] },
   selected: 1,
   unmatched: [],
@@ -74,7 +75,7 @@ export function profileFixtures(project = false, rows = [definition()]) {
     assign: vi.spyOn(api.profiles, 'assign').mockResolvedValue(changed),
     preview: vi
       .spyOn(api.profiles, 'preview')
-      .mockResolvedValue({ selected: ['alpha'], unmatched: [] }),
+      .mockResolvedValue({ origins: {}, selected: ['alpha'], unmatched: [] }),
     sync: vi.spyOn(api, 'sync').mockResolvedValue({ results: [], ...ignored }),
   };
 }

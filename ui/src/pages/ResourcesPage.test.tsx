@@ -614,6 +614,7 @@ describe('Profile membership from the actual tree selection', () => {
         {
           name: 'work',
           description: '',
+          extends: [],
           skills: { include: [], exclude: [] },
           selected: 0,
           unmatched: [],

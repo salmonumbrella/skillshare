@@ -92,9 +92,14 @@ export default function ProfilesPage() {
                   <p className="text-sm text-ink-3">
                     {p.usable ? p.description : profileReason(p.reason ?? '', t, p.name)}
                   </p>
+                  {p.extends.length > 0 && (
+                    <p className="text-xs text-ink-3">
+                      {t('profileEdit.extends', { names: p.extends.join(', ') })}
+                    </p>
+                  )}
                 </div>
                 <span className="ss-tag">{t('profiles.count', { count: p.selected })}</span>
-                {p.skills === null && (
+                {p.skills === null && p.extends.length === 0 && (
                   <span className="text-xs text-ink-3">{t('profileEdit.passThrough')}</span>
                 )}
               </div>

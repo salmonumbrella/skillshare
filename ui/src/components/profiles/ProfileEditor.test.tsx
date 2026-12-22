@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { ProfileDefinition, ProfilePreviewResult } from '../../api/client';
 import { definition, mountProfiles, profileFixtures } from '../../test/profileFixtures';
 
 afterEach(() => {
@@ -53,7 +54,7 @@ it('debounces previews and refuses to replace the current selected list with a s
   const include = await screen.findByLabelText('Include patterns');
   await waitFor(() => expect(f.preview).toHaveBeenCalled());
   f.preview.mockClear();
-  let resolveOld!: (value: { selected: string[]; unmatched: string[] }) => void;
+  let resolveOld!: (value: ProfilePreviewResult) => void;
   let resolveNew!: typeof resolveOld;
   f.preview
     .mockImplementationOnce(
@@ -79,6 +80,7 @@ it('debounces previews and refuses to replace the current selected list with a s
     await vi.advanceTimersByTimeAsync(1);
   });
   expect(f.preview).toHaveBeenCalledExactlyOnceWith({
+    name: 'work',
     skills: { include: ['alpha', 'beta'], exclude: [] },
   });
   fireEvent.change(include, { target: { value: 'gamma' } });
@@ -87,13 +89,14 @@ it('debounces previews and refuses to replace the current selected list with a s
     await vi.advanceTimersByTimeAsync(250);
   });
   expect(f.preview).toHaveBeenLastCalledWith({
+    name: 'work',
     skills: { include: ['alpha', 'beta', 'gamma'], exclude: [] },
   });
   await act(async () => {
-    resolveNew({ selected: ['current-result'], unmatched: ['missing-*'] });
+    resolveNew({ origins: {}, selected: ['current-result'], unmatched: ['missing-*'] });
   });
   await act(async () => {
-    resolveOld({ selected: ['stale-result'], unmatched: [] });
+    resolveOld({ origins: {}, selected: ['stale-result'], unmatched: [] });
   });
   const selected = screen.getByRole('region', { name: 'Selected skills' });
   expect(within(selected).getByText('current-result')).toBeInTheDocument();
@@ -183,4 +186,56 @@ it('refuses active deletion and applies an active edit only after an explicit sk
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
   expect(f.sync).toHaveBeenCalledTimes(2);
+});
+
+it.each<[string, ProfileDefinition['skills'], object]>([
+  ['no skills key', null, {}],
+  ['an empty mapping', { include: null, exclude: null }, { skills: {} }],
+  ['only excludes', { include: null, exclude: ['beta'] }, { skills: { exclude: ['beta'] } }],
+  ['an explicitly empty include', { include: [], exclude: null }, { skills: { include: [] } }],
+])('saves a child with %s without giving it new lists', async (_, skills, saved) => {
+  const f = profileFixtures(false, [definition('server', { extends: ['base'], skills })]);
+  f.preview.mockResolvedValue({ origins: { alpha: 'base' }, selected: ['alpha'], unmatched: [] });
+  await mountProfiles('/profiles/server');
+  expect(await screen.findByText('from base')).toBeInTheDocument();
+  if (!skills?.exclude?.length)
+    expect(screen.getByText('Inherits its skills from base')).toBeInTheDocument();
+  expect(f.preview).toHaveBeenLastCalledWith({ name: 'server', ...saved });
+  const save = screen.getByRole('button', { name: 'Save profile' });
+  expect(save).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'New focus' } });
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(f.replace).toHaveBeenCalledExactlyOnceWith('server', {
+      description: 'New focus',
+      ...saved,
+    }),
+  );
+});
+
+it('returns a child to its bases when its last include is removed', async () => {
+  const f = profileFixtures(false, [definition('server', { extends: ['base'] })]);
+  await mountProfiles('/profiles/server');
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove alpha' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  await waitFor(() =>
+    expect(f.replace).toHaveBeenCalledExactlyOnceWith('server', {
+      description: 'Focus',
+      skills: { exclude: [] },
+    }),
+  );
+});
+
+it('keeps a base that others extend and names them', async () => {
+  const f = profileFixtures(false, [definition('base')]);
+  f.remove.mockRejectedValue(new Error('cannot delete profile "base": extended by laptop, server'));
+  await mountProfiles('/profiles/base');
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete profile' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete profile' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Cannot delete profile base: extended by laptop, server.',
+  );
+  expect(screen.getByRole('button', { name: 'Save profile' })).toBeInTheDocument();
+  expect(f.sync).not.toHaveBeenCalled();
 });

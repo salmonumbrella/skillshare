@@ -1,5 +1,6 @@
 import {
   ApiError,
+  type ProfileDefinition,
   type ProfileEntryChange,
   type ProfilesResponse,
   type ProfileTarget,
@@ -10,6 +11,17 @@ import type { useT } from '../../i18n';
 
 export const profileVisible = (data?: ProfilesResponse) =>
   !!data && (data.profiles.length > 0 || data.state !== 'none' || !!data.active || data.pending);
+
+/** A profile that extends others saves only the lists it has: an include it never had would, sent
+ * empty, select nothing over bases that name no skills. An explicitly empty list stays. */
+export function draftSkills(include: string[], exclude: string[], profile?: ProfileDefinition) {
+  const keep = (list: string[], saved?: string[] | null) =>
+    !profile?.extends.length || list.length > 0 || saved?.length === 0;
+  return {
+    ...(keep(include, profile?.skills?.include) && { include }),
+    ...(keep(exclude, profile?.skills?.exclude) && { exclude }),
+  };
+}
 
 export function profileOptions(data: ProfilesResponse, t: ReturnType<typeof useT>): SelectOption[] {
   const options: SelectOption[] = [{ value: '', label: t('profiles.all') }];
@@ -131,6 +143,29 @@ export function profileReason(reason: string, t: ReturnType<typeof useT>, name =
       skill: blocked[2],
       pattern: blocked[3],
     });
+  const unavailable = reason.match(
+    /^active profile "([a-z0-9][a-z0-9_-]{0,63})" is unavailable in .+?: (.+); run 'skillshare profile use <name>' or 'skillshare profile use --none'$/s,
+  );
+  if (unavailable)
+    return t('profileEdit.unusable', {
+      name: unavailable[1],
+      reason: profileReason(unavailable[2], t, unavailable[1]),
+    });
+  const inUse = reason.match(
+    /^cannot delete profile "([a-z0-9][a-z0-9_-]{0,63})": extended by (.+)$/s,
+  );
+  if (inUse) return t('profileEdit.inUse', { name: inUse[1], children: inUse[2] });
+  const base = reason.match(
+    /^base profile ("(?:[^"\\]|\\.)*") (does not exist|is unusable: (.+))$/s,
+  );
+  if (base) {
+    const parent: string = JSON.parse(base[1]);
+    return base[3]
+      ? t('profileEdit.baseUnusable', { name: parent, reason: profileReason(base[3], t, parent) })
+      : t('profileEdit.baseMissing', { name: parent });
+  }
+  const cycle = reason.match(/^inheritance cycle through profile ("(?:[^"\\]|\\.)*")$/s);
+  if (cycle) return t('profileEdit.cycle', { name: JSON.parse(cycle[1]) });
   const unknown = reason.match(/^unknown (?:profile|skills) key (".+")$/s);
   if (unknown) return t('profileEdit.unknownKey', { key: unknown[1] });
   const unusable = `profile ${q} is unusable: `;
@@ -151,6 +186,7 @@ export function profileReason(reason: string, t: ReturnType<typeof useT>, name =
     'profile name must be a string': 'profiles.nameString',
     'duplicate profile name': 'profiles.duplicateName',
     'skills must be a mapping': 'profiles.skillsMapping',
+    'extends must be a list of strings': 'profiles.extendsList',
     'skills.include must be a list of strings': 'profiles.listStrings',
     'skills.exclude must be a list of strings': 'profiles.listStrings',
     'description must be a string': 'profiles.description',

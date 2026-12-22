@@ -1,5 +1,11 @@
 import { useResourceToggle } from '../hooks/useResourceToggle';
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -123,6 +129,9 @@ import { useDiffQuery, useSkillsQuery, useSyncedTargetsQuery } from '../hooks/us
 import { bulkGhost } from '../lib/exitGhost';
 import { useHeldWhileClosing } from '../hooks/usePresence';
 import { useStuck } from '../hooks/useStuck';
+import { splitStack } from '../lib/splitStack';
+import { useMeasure } from '../hooks/useMeasure';
+import { listColumns } from '../lib/listColumns';
 import Tabs, { TabLink } from '../components/Tabs';
 
 type Kind = Skill['kind'];
@@ -241,12 +250,11 @@ function TargetStack({
   const t = useT();
   if (names.length === 0) return <span className="text-ink-3">—</span>;
   const { global, projects } = splitTargets(names);
+  const { shown, rest } = splitStack(global, max, true);
   const icons = global.length > 0 && (
     <>
-      <AgentStack targets={global} max={max} iconSize={14} />
-      {global.length > max && (
-        <span className="ml-1.5 text-xs text-ink-3">+{global.length - max}</span>
-      )}
+      <AgentStack targets={shown} iconSize={14} />
+      {rest > 0 && <span className="ml-1.5 text-xs text-ink-3">+{rest}</span>}
     </>
   );
   if (reachable.length === 0)
@@ -336,9 +344,12 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [unlinking, setUnlinking] = useState<SourceLink | null>(null);
   const { matrix, getSkillTargets } = useSyncMatrix();
-  // The project count needs room, and the wider column fits more icons; without projects nothing changes.
   const hasProjects = matrix.some((e) => projectOf(e.target));
-  const targetsCol = hasProjects ? 'w-[360px]' : 'w-[140px]';
+  // The list's width sizes the targets column and whether the source column fits. listColumns
+  // counts on the 150px source, 120px status and 30px actions cells the rows below draw.
+  const [listRef, listWidth] = useMeasure<HTMLDivElement>('clientWidth', 16);
+  const cols = listColumns(listWidth, hasProjects);
+  const targetsCol = { width: cols.targets };
   const { updating, update } = useRepoUpdate();
   const [checks] = useCheckStatuses();
   const [params, setParams] = useSearchParams();
@@ -374,6 +385,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     [kind, source, status, target, folder, group],
   );
   const [view, setView] = useState<ViewType>(loadView);
+  const showSource = group !== 'source' && view === 'list' && cols.source;
   const [limit, setLimit] = useState(STEP);
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
   const [showDesc, setShowDesc] = useState(loadShowDesc);
@@ -384,15 +396,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   });
   // The toolbar sticks to the top; its height places the list header and group heads under it.
   const [sentinel, stuck] = useStuck();
-  const bar = useRef<HTMLDivElement>(null);
-  const [barHeight, setBarHeight] = useState(0);
-  useEffect(() => {
-    const box = bar.current;
-    if (!box || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setBarHeight(box.offsetHeight));
-    ro.observe(box);
-    return () => ro.disconnect();
-  }, [tab, isPending]);
+  const [bar, barHeight] = useMeasure<HTMLDivElement>('offsetHeight');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // The tree view selects folders and skills by row id, apart from the list's checkboxes.
   const [treeSel, setTreeSel] = useState<Set<string>>(new Set());
@@ -879,6 +883,22 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     ) : null;
   };
 
+  /**
+   * A group head's origin or link target and its counts. It takes only the room the name leaves:
+   * the origin gives way first, then the counts truncate.
+   */
+  const headDetail = (origin: ReactNode, target: string | undefined, counts: ReactNode) => (
+    <span className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+      {origin}
+      {target && (
+        <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={target}>
+          {target}
+        </span>
+      )}
+      <span className="max-w-full shrink-0 truncate text-ink-3">{counts}</span>
+    </span>
+  );
+
   const groupToggle = (key: string, label: string, list: Skill[]) => {
     // A group with nothing to show, such as an unfollowed link, has nothing to open; the slot
     // stays so its icon lines up with the others.
@@ -926,29 +946,26 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         {!asLabel && groupToggle(g.key, name, g.items)}
         <Icon size={15} className="shrink-0 text-ink-2" />
         {g.bundle ? (
-          <b>{g.bundle}</b>
+          <b className="min-w-0 truncate">{g.bundle}</b>
         ) : g.link ? (
-          <b className="font-mono">{g.link.name}</b>
+          <b className="min-w-0 truncate font-mono">{g.link.name}</b>
         ) : g.repo ? (
-          <b className="font-mono">{formatTrackedRepoName(g.repo)}</b>
+          <b className="min-w-0 truncate font-mono">{formatTrackedRepoName(g.repo)}</b>
         ) : g.upstream ? (
-          <b className="font-mono" title={g.upstream}>
+          <b className="min-w-0 truncate font-mono" title={g.upstream}>
             {name}
           </b>
         ) : (
-          <b>{SOURCE_LABEL[g.source]}</b>
+          <b className="min-w-0 truncate">{SOURCE_LABEL[g.source]}</b>
         )}
         {g.bundle && <span className="ss-tag">plugin</span>}
         {g.repo && !g.link && <span className="ss-tag">tracked</span>}
-        {g.repo && !g.link && repoOrigin(g.repo, g.items)}
-        {g.link && (
-          <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={g.link.target}>
-            {g.link.target}
-          </span>
-        )}
-        <span className="shrink-0 text-ink-3">{meta.filter(Boolean).join(' · ')}</span>
         {dupSets(g.items)}
-        <span className="flex-1" />
+        {headDetail(
+          g.repo && !g.link ? repoOrigin(g.repo, g.items) : null,
+          g.link?.target,
+          meta.filter(Boolean).join(' · '),
+        )}
         {!isAgent && asLabel && pool.length > 0 && (
           <GroupTargets name={name} pool={pool} align="end" />
         )}
@@ -956,10 +973,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         {!isAgent && !asLabel && (
           // Lined up with the rows' columns: the switch sits over the targets they list.
           <span className="flex shrink-0 items-center gap-3">
-            <span className={`${targetsCol} flex`}>
+            <span className="flex shrink-0" style={targetsCol}>
               {pool.length > 0 && <GroupTargets name={name} pool={pool} />}
             </span>
-            <span className="w-[120px]" />
+            <span className="hidden w-[120px] @md:block" />
             {g.link ? (
               unlinkButton(g.link)
             ) : g.repo ? (
@@ -994,36 +1011,24 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       ) : (
         <Folder size={15} className="shrink-0 text-ink-2" />
       )}
-      <b className={g.key ? 'font-mono' : ''}>{folderLabel(g)}</b>
+      <b className={`min-w-0 truncate ${g.key ? 'font-mono' : ''}`}>{folderLabel(g)}</b>
       {g.repo && !g.link && <span className="ss-tag">tracked</span>}
-      {g.repo && !g.link && repoOrigin(g.key, g.items)}
-      {g.link && (
-        <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={g.link.target}>
-          {g.link.target}
-        </span>
-      )}
-      <span className="shrink-0 text-ink-3">
-        {g.link?.warning ?? groupCount(`f:${g.key}`, g.items.length)}
-      </span>
       {dupSets(g.items)}
-      {g.link && !isAgent && (
-        <>
-          <span className="flex-1" />
-          {unlinkButton(g.link)}
-        </>
+      {headDetail(
+        g.repo && !g.link ? repoOrigin(g.key, g.items) : null,
+        g.link?.target,
+        g.link?.warning ?? groupCount(`f:${g.key}`, g.items.length),
       )}
+      {g.link && !isAgent && unlinkButton(g.link)}
       {movable(g) && (
-        <>
-          <span className="flex-1" />
-          <button
-            type="button"
-            className="ss-ib"
-            aria-label={t('resources.table.actions')}
-            onClick={(e) => openFolderMenu(e, g.key)}
-          >
-            <Ellipsis size={16} />
-          </button>
-        </>
+        <button
+          type="button"
+          className="ss-ib"
+          aria-label={t('resources.table.actions')}
+          onClick={(e) => openFolderMenu(e, g.key)}
+        >
+          <Ellipsis size={16} />
+        </button>
       )}
     </div>
   );
@@ -1130,7 +1135,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     return (
       <div
         key={s.flatName}
-        className={`ss-r ${selected.has(s.flatName) ? 'sel' : ''}`}
+        className={`ss-r flex-wrap gap-y-1 @md:flex-nowrap ${selected.has(s.flatName) ? 'sel' : ''}`}
         onContextMenu={(e) => openItemMenu(e, s)}
       >
         {selectBox(s)}
@@ -1167,13 +1172,16 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             </span>
           )}
         </span>
-        {group !== 'source' && view === 'list' && (
+        {showSource && (
           <span className="w-[150px] font-mono text-xs text-ink-3 truncate">{sourceName(s)}</span>
         )}
-        <span className={targetsCol}>
-          <TargetStack names={synced} reachable={reachable} max={hasProjects ? 8 : 4} />
+        {/* Narrow: a second line under the name. */}
+        <span className="order-last flex w-full items-center gap-3 pl-7 @md:contents">
+          <span className="shrink-0" style={targetsCol}>
+            <TargetStack names={synced} reachable={reachable} max={cols.icons} />
+          </span>
+          <span className="w-[120px]">{status$(tone, label)}</span>
         </span>
-        <span className="w-[120px]">{status$(tone, label)}</span>
         {actionsButton(s)}
       </div>
     );
@@ -1528,12 +1536,12 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         ) : (
           <span className="flex-1">{t('resources.col.name')}</span>
         )}
-        {group !== 'source' && view === 'list' && (
-          <span className="w-[150px]">{t('resources.col.source')}</span>
-        )}
-        <span className={targetsCol}>{t('resources.col.targets')}</span>
-        <span className="w-[120px]">{t('resources.col.status')}</span>
-        <span className="w-[30px]" />
+        {showSource && <span className="w-[150px]">{t('resources.col.source')}</span>}
+        <span className="hidden shrink-0 @md:block" style={targetsCol}>
+          {t('resources.col.targets')}
+        </span>
+        <span className="hidden w-[120px] @md:block">{t('resources.col.status')}</span>
+        <span className="hidden w-[30px] @md:block" />
       </div>
     );
     let body: React.ReactNode;
@@ -1567,7 +1575,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       );
     }
     content = (
-      <div className="ss-list stick">
+      <div ref={listRef} className="ss-list stick @container">
         {header}
         {body}
       </div>

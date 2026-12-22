@@ -19,10 +19,11 @@ type profileSyncRun struct {
 }
 
 type profileSyncNative struct {
-	mcpResult    *mcp.Result
-	mcpService   *mcp.Service
-	hooksResult  *hooks.Result
-	hooksService *hooks.Service
+	backupWarnings []string
+	mcpResult      *mcp.Result
+	mcpService     *mcp.Service
+	hooksResult    *hooks.Result
+	hooksService   *hooks.Service
 }
 
 func (p *profileSyncRun) owns(name string) bool {

@@ -22,6 +22,8 @@ const Days = 30
 type Source struct {
 	Agent     string // claude, codex, pi or omp
 	ConfigDir string
+	// SessionDir is true when ConfigDir is a folder Pi moved its session logs to.
+	SessionDir bool
 }
 
 // Who says what started a skill; only Claude Code's logs tell.
@@ -80,7 +82,7 @@ func configDir(agent, skills string) string {
 // borrowed folder.
 func sourcesFor(name string, target config.TargetConfig, projectRoot string, accounts []Source) (srcs []Source, agent string) {
 	if src, ok := SourceFor(name, target); ok {
-		return []Source{src}, src.Agent
+		return withPiSessionDirs([]Source{src}), src.Agent
 	}
 	if projectRoot == "" {
 		projectRoot = target.ProjectRoot()
@@ -106,7 +108,31 @@ func sourcesFor(name string, target config.TargetConfig, projectRoot string, acc
 			}
 		}
 	}
-	return srcs, ""
+	return withPiSessionDirs(srcs), ""
+}
+
+// withPiSessionDirs adds the folder each Pi source moved its new sessions to. Sources
+// that name the same folder, as every Pi does under PI_CODING_AGENT_SESSION_DIR, share
+// one entry, so a target reading several of them counts its logs once.
+func withPiSessionDirs(srcs []Source) []Source {
+	// A folder inside a Pi source's sessions/ is already read as one working directory's.
+	read := map[string]bool{}
+	for _, src := range srcs {
+		if src.Agent == "pi" && !src.SessionDir {
+			read[filepath.Join(src.ConfigDir, "sessions")] = true
+		}
+	}
+	for _, src := range srcs {
+		if src.Agent != "pi" || src.SessionDir {
+			continue
+		}
+		if dir := piSessionDir(src.ConfigDir); dir != "" && !read[filepath.Dir(dir)] {
+			if moved := (Source{Agent: "pi", ConfigDir: dir, SessionDir: true}); !slices.Contains(srcs, moved) {
+				srcs = append(srcs, moved)
+			}
+		}
+	}
+	return srcs
 }
 
 // SkillUsage is one skill's use inside the window, as analyze reports it.
@@ -241,6 +267,16 @@ func NewReader(cacheOnly bool, targets map[string]config.TargetConfig) *Reader {
 	return r
 }
 
+// scan reads one source's loads. The cache file is replaced whole, so a cache-only
+// read needs no turn and never waits for a scan in progress, which can take a minute.
+func (r *Reader) scan(src Source) Report {
+	if !r.cacheOnly {
+		scanMu.Lock()
+		defer scanMu.Unlock()
+	}
+	return Scan(src, time.Now().AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly)
+}
+
 // Target is the usage of one target's skills.
 type Target struct {
 	name    string
@@ -274,9 +310,7 @@ func (r *Reader) Target(name string, target config.TargetConfig, projectRoot str
 	for _, src := range srcs {
 		ix, done := r.indexes[src]
 		if !done {
-			scanMu.Lock()
-			report := Scan(src, time.Now().AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly)
-			scanMu.Unlock()
+			report := r.scan(src)
 			if report.Sessions > 0 {
 				ix = newIndex(src.Agent, report.Events)
 			}

@@ -145,6 +145,7 @@ export default function ProjectResourceTab({
               exclude={exclude}
               onChange={setFilters}
               entries={preview.loaded ? entries : undefined}
+              error={preview.error}
               symlink={symlink}
               disabled={disabled}
               feedback={feedback}
@@ -215,8 +216,8 @@ export default function ProjectResourceTab({
       }
     >
       <div className="ss-box !p-0">
-        <div className="ss-setrow">
-          <div className="l">
+        <div className="ss-setrow flex-wrap gap-y-3">
+          <div className="l basis-44">
             <b>{t('projects.targets')}</b>
             <span>
               {agent && none.length > 0
@@ -231,7 +232,7 @@ export default function ProjectResourceTab({
             onChange={onTargets}
             disabled={disabled}
             summary={t(plural('projects.tools.count', targets.length), { count: targets.length })}
-            className="w-[268px] shrink-0"
+            className="w-[268px] max-w-full shrink-0"
           />
         </div>
         {/* A project-wide setting, so a small checkbox under the targets rather

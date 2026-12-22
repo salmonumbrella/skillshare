@@ -150,6 +150,17 @@ type filePlan struct {
 	mode          os.FileMode
 	section       string
 	changes       map[string]map[string]any
+	// museDrop names Skillshare's own copies under Muse's mcp_servers that go, a write of
+	// its own.
+	museDrop map[string]bool
+}
+
+// museNotice says why Muse has MCP off for a settings.json with both of its keys.
+func museNotice(path string, left []string) string {
+	if len(left) == 0 {
+		return fmt.Sprintf("%s has an empty mcp_servers beside mcpServers, so Muse Code turns MCP off; remove it", path)
+	}
+	return fmt.Sprintf("%s keeps %s under mcp_servers beside mcpServers, so Muse Code turns MCP off; move them into mcpServers", path, strings.Join(left, ", "))
 }
 
 // fileKey is one Agent file plus the native target that reads and edits it. Claude Code's
@@ -278,8 +289,42 @@ func (s *Service) renderWithRoots(source *Source) (map[fileKey]map[string]map[st
 		if err := scoped.renderScope(desired, roots, followingSwitches(project.servers, project.defaults, source), project.defaults); err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", project.root, err)
 		}
+		if err := scoped.renderGlobalOverrides(desired, roots, source); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", project.root, err)
+		}
 	}
 	return desired, roots, nil
+}
+
+// renderGlobalOverrides adds what the scope's root changes in global servers: Pi's project
+// entry without command, url or type, which keeps the global server's connection and
+// changes its exposure. Only where Pi loads the global server and the root uses Pi.
+func (s *Service) renderGlobalOverrides(desired map[fileKey]map[string]map[string]any, roots map[string]string, source *Source) error {
+	project := source.Projects[s.ProjectRoot]
+	for _, name := range sortedKeys(project.Overrides) {
+		server, ok := source.globalServer(name)
+		if !ok || !source.overrideReachesPi(s.ProjectRoot, name) {
+			continue
+		}
+		entry := piGlobalEntry(project.Overrides[name].apply(server))
+		if len(entry) == 0 {
+			continue
+		}
+		path, native, err := s.destination("pi", Server{})
+		if err != nil {
+			return err
+		}
+		key := fileKey{path, native}
+		if err := piNameClash(desired[key], name); err != nil {
+			return err
+		}
+		if desired[key] == nil {
+			desired[key] = map[string]map[string]any{}
+		}
+		desired[key][name] = entry
+		roots[ownershipKey(native, path, name)] = s.ProjectRoot
+	}
+	return nil
 }
 
 // RefuseShared refuses global: false in a project's own config, which has no projects to
@@ -380,10 +425,8 @@ func (s *Service) renderScope(desired map[fileKey]map[string]map[string]any, roo
 				return fmt.Errorf("Pi and OMP MCP destinations overlap at %s; use separate config directories", path)
 			}
 			if target == "pi" {
-				for other := range desired[key] {
-					if other != name && piServerKey(other) == piServerKey(name) {
-						return fmt.Errorf("pi / %s: Pi reads %s and %s as one server and skips the second; rename one of them", name, other, name)
-					}
+				if err := piNameClash(desired[key], name); err != nil {
+					return err
 				}
 			}
 			if desired[key] == nil {
@@ -396,6 +439,17 @@ func (s *Service) renderScope(desired map[fileKey]map[string]map[string]any, roo
 	if s.ProjectRoot != "" {
 		if desired[fileKey{filepath.Join(s.ProjectRoot, ".mcp.json"), "claude"}] != nil && desired[fileKey{filepath.Join(s.ProjectRoot, ".github", "mcp.json"), "copilot"}] != nil {
 			return fmt.Errorf("Claude and Copilot project MCP destinations overlap in precedence; use global mode for one client")
+		}
+	}
+	return nil
+}
+
+// piNameClash refuses name next to another entry of the same Pi file that Pi reads as the
+// same server.
+func piNameClash(entries map[string]map[string]any, name string) error {
+	for other := range entries {
+		if other != name && piServerKey(other) == piServerKey(name) {
+			return fmt.Errorf("pi / %s: Pi reads %s and %s as one server and skips the second; rename one of them", name, other, name)
 		}
 	}
 	return nil
@@ -567,8 +621,8 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 	if err != nil {
 		return nil, err
 	}
-	p := &Plan{SourcePath: source.Path, Notices: slices.Concat(source.Notices, source.toolPolicyNotices()), Migrates: source.NeedsMigration(), Changes: []Change{}, source: source, state: state, stateBytes: stateBytes}
-	for _, agent := range sortedKeys(accountEnv) {
+	p := &Plan{SourcePath: source.Path, Notices: slices.Concat(source.Notices, source.toolPolicyNotices(), source.overrideNotices()), Migrates: source.NeedsMigration(), Changes: []Change{}, source: source, state: state, stateBytes: stateBytes}
+	for _, agent := range sortedKeys(AccountEnv) {
 		if _, account := s.configDir(agent); account != "" {
 			global := *s
 			global.ProjectRoot = ""
@@ -576,7 +630,7 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			if err != nil {
 				return nil, err
 			}
-			p.Notices = append(p.Notices, fmt.Sprintf("%s points at the config_dir of target %s; %s syncs %s instead", accountEnv[agent], account, agent, path))
+			p.Notices = append(p.Notices, fmt.Sprintf("%s points at the config_dir of target %s; %s syncs %s instead", AccountEnv[agent], account, agent, path))
 		}
 	}
 	desired, renderedRoots, err := s.renderWithRoots(source)
@@ -599,6 +653,14 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			}
 			if desired[fk] == nil {
 				desired[fk] = map[string]map[string]any{}
+			}
+		}
+	}
+	// A Muse settings.json with both keys has MCP off even when no server goes there; say so.
+	if path, err := s.nativePath("muse"); err == nil && s.ProjectRoot == "" && desired[fileKey{path, "muse"}] == nil {
+		if data, _, _, err := safeRead(path); err == nil {
+			if native, err := ParseNative("muse", data); err == nil && native.museStale != nil {
+				p.Notices = append(p.Notices, museNotice(path, native.museStaleLeft(nil)))
 			}
 		}
 	}
@@ -673,7 +735,20 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			if kept := managedEntry(target, current); target == "opencode" && len(want) == 1 && len(kept) == 3 && switchOnly(target, want) && switchOnly(target, kept) && managed && owned.Owner == source.ConfigPath && currentHash == owned.Hash {
 				want = kept
 			}
+			if target == "muse" {
+				want = museSpelled(want, native.museLegacy)
+			}
 			wantHash := entryHash(managedEntry(target, want))
+			// A server under both of Muse's keys, which turn its MCP off together: when the copy
+			// under mcp_servers is the one Skillshare owns, it goes whatever settles the copy in
+			// mcpServers, which is judged as an entry Skillshare does not manage.
+			shadowed, ownCopy := native.museShadowed[name]
+			ownCopy = ownCopy && managed && owned.Owner == source.ConfigPath && entryHash(managedEntry(target, shadowed)) == owned.Hash
+			if ownCopy {
+				managed = false
+				delete(p.state.Entries, key)
+				native.museDrop[name] = true
+			}
 			prune := map[string]bool{}
 			var changed []string
 			// Fields this config wrote earlier and no longer sets go, unless the Agent changed them since.
@@ -732,6 +807,11 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 				// records the entry as owned at its current hash, which lets the cases below write
 				// over it.
 				change.Action, change.Message = "conflict", "existing entry is a Pi project override of a global server; replace it, or remove the override with /mcp in Pi"
+			case ownCopy && (want == nil || currentHash == wantHash):
+				change.Action, change.Message = "update", "removes the copy Skillshare wrote under mcp_servers, which turns Muse's MCP off"
+				if want != nil {
+					p.state.Entries[key] = ownership{Owner: source.ConfigPath, Target: target, Path: path, Name: name, Hash: currentHash}
+				}
 			case len(changed) > 0:
 				change.Action, change.Message = "conflict", "Agent setting changed since sync; import it before removing the cleared setting"
 			case managed && owned.Owner != source.ConfigPath:
@@ -791,6 +871,13 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 				f.changes[name] = withAgentFields(target, current, want)
 				p.state.Entries[key] = ownership{Owner: source.ConfigPath, Target: target, Path: path, Name: name, Hash: wantHash}
 			}
+			if updated := f.changes[name]; updated != nil && target == "muse" {
+				// The config's own mode replaces a required the file has; museSpelled settles both.
+				if _, set := want["mode"]; set && want["required"] == nil {
+					delete(updated, "required")
+				}
+				f.changes[name] = museSpelled(updated, native.museLegacy)
+			}
 			if updated := f.changes[name]; updated != nil {
 				for field := range prune {
 					delete(updated, field)
@@ -817,6 +904,11 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			}
 			p.Changes = append(p.Changes, change)
 		}
+		// An edit of the file takes mcp_servers with it once nothing else is left there.
+		if left := native.museStaleLeft(f.changes); native.museStale != nil && (len(left) > 0 || len(f.changes)+len(native.museDrop) == 0) {
+			p.Notices = append(p.Notices, museNotice(path, left))
+		}
+		f.museDrop = native.museDrop
 		f.after, err = native.Edit(f.changes)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -12,6 +13,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/listing"
 	"skillshare/internal/profileapply"
 	"skillshare/internal/projects"
 	"skillshare/internal/resource"
@@ -133,25 +135,32 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		"results":          syncOut.results,
 		"warnings":         syncOut.warnings,
 		"unmatched":        syncOut.unmatched,
+		"shared_names":     syncOut.sharedNames,
 		"failed":           syncOut.failed,
 		"folder_conflicts": syncOut.folderConflicts,
 		"path_overlap":     syncOut.pathOverlap,
+		"path_overlaps":    syncOut.pathOverlaps,
 		"profile":          profileOut.Selection,
-	}
-	if len(profileOut.Executed.Warnings) > 0 {
-		resp["warnings"] = syncOut.warnings
-	}
-	if syncOut != nil {
-		resp["shared_names"] = syncOut.sharedNames
 	}
 	if len(syncOut.skills) > 0 {
 		if contextCost := s.computeContextCost(syncOut.skills); contextCost != nil {
 			resp["context_cost"] = contextCost
 		}
 	}
+	if syncOut.listing != nil && len(syncOut.listing.Changes) > 0 {
+		resp["listing_settings"] = syncOut.listing
+	}
 	maps.Copy(resp, ignorePayload(syncOut.ignoreStats))
-	if syncOut != nil {
-		maps.Copy(resp, agentIgnorePayload(s.agentsSource(), syncOut.allAgents))
+	maps.Copy(resp, agentIgnorePayload(s.agentsSource(), syncOut.allAgents))
+	if syncOut.listingErr != nil {
+		// The run failed, but its skills synced: the body carries both.
+		resp["error"] = syncOut.listingErr.Error()
+		resp["error_code"] = "internal"
+		resp["listing_error"] = syncOut.listingErr.Error()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(resp)
+		return
 	}
 	writeJSON(w, resp)
 }
@@ -165,16 +174,19 @@ type syncOutcome struct {
 	failed          []syncFailure
 	folderConflicts []config.SkillsFolderConflict
 	pathOverlap     int // targets whose path overlap the folder conflicts don't explain
+	pathOverlaps    []ssync.PathOverlap
 	skills          []ssync.DiscoveredSkill
 	ignoreStats     *skillignore.IgnoreStats
 	allAgents       []resource.DiscoveredResource // nil when agents were not synced
+	listing         *listing.Result               // nil when the sync wrote no native listing key
+	listingErr      error                         // a native listing key could not be read or written: the run failed
 }
 
 // folderConflicts returns the skills folders whose targets undo each other's
-// sync, never nil, plus how many targets overlap in a way they don't explain.
-// harmless is passed on to config.DetectPathOverlap.
-func folderConflicts(targets map[string]config.TargetConfig, isProject bool, defaultMode string, harmless func(scanner, writer string) bool) ([]config.SkillsFolderConflict, int) {
-	return ssync.TargetFolderConflicts(targets, isProject, defaultMode, harmless)
+// sync, never nil.
+func folderConflicts(targets map[string]config.TargetConfig, defaultMode string) []config.SkillsFolderConflict {
+	conflicts, _ := ssync.TargetFolderConflicts(targets, defaultMode, nil)
+	return conflicts
 }
 
 // projectTargets returns the targets of the project declared under root.
@@ -323,7 +335,31 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 	}
 	s.writeOpsLog("sync", status, start, logArgs, "")
 
-	return &syncOutcome{executed: executed, results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents}, 0, nil
+	// A global skills sync also writes each Agent's native skill listing key,
+	// as the CLI's sync does. Project syncs never change user-wide settings.
+	var listingResult *listing.Result
+	var listingErr error
+	if kind != kindAgent && project == "" && !s.IsProjectMode() {
+		listingStart := time.Now()
+		listingResult, listingErr = listing.SyncTargets(s.cfg.Targets, invalid, dryRun)
+		if listingResult != nil {
+			for _, c := range listingResult.Changes {
+				if c.Action == listing.ActionConflict {
+					warnings = append(warnings, "skill listing limit not written: "+c.Key+" in "+c.File+": "+c.Message)
+				}
+			}
+		}
+		if e := listing.LogEntry(listingResult, listingErr, dryRun, time.Since(listingStart)); e != nil {
+			s.writeOpsLog(e.Command, e.Status, listingStart, map[string]any{"scope": "ui"}, e.Message)
+		}
+		// A key that cannot be read or written fails the run, as in the CLI,
+		// which still reports what the run synced.
+		if listingErr != nil {
+			listingErr = fmt.Errorf("skill listing limit: %w", listingErr)
+		}
+	}
+
+	return &syncOutcome{executed: executed, results: results, warnings: warnings, unmatched: unmatched, sharedNames: sharedNames, failed: failed, folderConflicts: executed.FolderConflicts, pathOverlap: executed.PathOverlap, pathOverlaps: executed.PathOverlaps, skills: executed.Skills, ignoreStats: executed.IgnoreStats, allAgents: executed.AllAgents, listing: listingResult, listingErr: listingErr}, 0, nil
 }
 
 // failedTargetNames returns the distinct targets in failed, sorted.
@@ -558,7 +594,7 @@ func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
 	globalMode := s.cfg.Mode
 	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
 	targets := s.cloneTargets()
-	conflicts, _ := folderConflicts(targets, s.IsProjectMode(), globalMode, nil)
+	conflicts := folderConflicts(targets, globalMode)
 	s.mu.RUnlock()
 
 	if globalMode == "" {

@@ -13,6 +13,7 @@ const cached = {
   policy: k.updatePolicy,
   skills: k.skills.all,
   skill: k.skills.detailOfKind('a', 'skill'),
+  skillFile: k.skills.file('a', 'references/guide.md'),
   targets: k.targets.all,
   targetsAvailable: k.targets.available,
   projects: k.projects,
@@ -60,6 +61,7 @@ const cached = {
   hubDraft1: k.hub.draft('1'),
   hubDraft2: k.hub.draft('2'),
   doctor: k.doctor,
+  analyze: k.analyze,
   skillignore: k.skillignore,
   agentignore: k.agentignore,
 };
@@ -104,12 +106,13 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   },
   configInstalled: ['missingConfigEntries', ...S, 'overview', ...SM, 'diff', 'version'],
 
-  targetsChanged: [...TARGETS, 'instructions'],
-  synced: [...T, 'overview', 'diff'],
-  syncRan: [...TARGETS, 'extrasDiff', ...X, ...M, ...H, 'log'],
-  projectSynced: [...TARGETS, ...M, ...H, 'log'],
-  projectChanged: [...TARGETS, ...M, ...H],
-  projectAdded: [...TARGETS, ...M, ...H],
+  targetsChanged: [...TARGETS, 'instructions', 'analyze'],
+  listingBudgetChanged: [...TARGETS, 'instructions', 'analyze'],
+  synced: [...T, 'overview', 'diff', 'analyze'],
+  syncRan: [...TARGETS, 'extrasDiff', ...X, ...M, ...H, 'log', 'analyze'],
+  projectSynced: [...TARGETS, 'extrasDiff', ...X, ...M, ...H, 'log', 'analyze'],
+  projectChanged: [...TARGETS, 'extrasDiff', ...X, ...M, ...H],
+  projectAdded: [...TARGETS, 'extrasDiff', ...X, ...M, ...H],
   targetFilesChanged: { args: ['claude'], stale: ['targetFiles', 'targetFile'] },
   targetFileRemoved: { args: ['claude'], stale: ['targetFiles'] },
 
@@ -140,8 +143,16 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   auditRulesChanged: ['auditRules', 'auditCompiled'],
 
   extrasChanged: [...X, 'extrasDiff', 'config', 'overview', 'memory', 'memoryOverview'],
+  projectExtrasChanged: [...X, 'extrasDiff', 'projects', 'config', 'overview'],
   instructionsChanged: ['instructions', ...X, 'extrasDiff', 'config', 'memory', 'memoryOverview'],
-  managedFilesChanged: ['fileBackups', 'instructions', 'memory', 'memoryOverview'],
+  managedFilesChanged: [
+    'fileBackups',
+    'instructions',
+    'memory',
+    'memoryOverview',
+    ...S,
+    'skillFile',
+  ],
   memoryNotesChanged: ['memory', 'memoryOverview', ...X, 'fileBackups'],
   memoryRefreshed: ['memory', 'memoryOverview'],
 

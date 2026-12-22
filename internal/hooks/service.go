@@ -61,7 +61,7 @@ type Mutation struct {
 	Unmanage bool `json:"unmanage,omitempty"`
 }
 
-// Change deliberately carries no hook contents.
+// Change carries the commands a shared hooks file runs, but no code, scripts or file contents.
 type Change struct {
 	Target string `json:"target"`
 	Path   string `json:"path"`
@@ -74,6 +74,9 @@ type Change struct {
 	InactiveReason string `json:"inactiveReason,omitempty"`
 	// Events names the native events this change writes into a shared hooks file.
 	Events *EventChanges `json:"events,omitempty"`
+	// Commands lists, per native event of a shared hooks file, the commands this
+	// change's registrations run, as written.
+	Commands map[string][]string `json:"commands,omitempty"`
 }
 
 // EventChanges is the event-level detail of a change to a shared hooks file: events
@@ -281,7 +284,7 @@ func (s *Service) configDir(target string) (string, error) {
 		return d.base, err
 	}
 	if s.ProjectRoot != "" {
-		dirs := map[string]string{"claude": ".claude", "codex": ".codex", "gemini": ".gemini", "qwen": ".qwen", "copilot": ".github", "cursor": ".cursor", "droid": ".factory", "antigravity": ".agents", "pi": ".pi", "omp": ".omp", "amp": ".amp", "opencode": ".opencode"}
+		dirs := map[string]string{"claude": ".claude", "codex": ".codex", "gemini": ".gemini", "qwen": ".qwen", "copilot": ".github", "cursor": ".cursor", "droid": ".factory", "antigravity": ".agents", "muse": ".muse", "pi": ".pi", "omp": ".omp", "amp": ".amp", "opencode": ".opencode"}
 		dir, ok := dirs[target]
 		if !ok {
 			return "", fmt.Errorf("unsupported hooks Agent %q", target)
@@ -324,6 +327,8 @@ func (s *Service) defaultConfigDir(target string) (string, error) {
 		return filepath.Join(xdg, "amp"), nil
 	case "opencode":
 		return filepath.Join(xdg, "opencode"), nil
+	case "muse":
+		return filepath.Join(xdg, "muse"), nil
 	}
 	return "", fmt.Errorf("unsupported hooks Agent %q", target)
 }
@@ -344,6 +349,12 @@ func (s *Service) nativePath(target string) (string, error) {
 		return filepath.Join(dir, "settings.json"), nil
 	case "codex", "cursor", "droid", "antigravity":
 		return filepath.Join(dir, "hooks.json"), nil
+	case "muse":
+		// A project keeps its hooks in their own file; settings.json is the user's.
+		if s.ProjectRoot != "" {
+			return filepath.Join(dir, "hooks.json"), nil
+		}
+		return filepath.Join(dir, "settings.json"), nil
 	case "copilot":
 		return filepath.Join(dir, "hooks"), nil
 	case "pi", "omp":

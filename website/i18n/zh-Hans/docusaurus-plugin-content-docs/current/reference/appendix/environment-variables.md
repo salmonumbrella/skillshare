@@ -51,6 +51,8 @@ export XDG_CONFIG_HOME=~/my-config
 
 **优先级：** `SKILLSHARE_CONFIG` > `XDG_CONFIG_HOME` > 平台默认值。
 
+某些 target（例如 OpenCode 和 Crush）也会把它们的 skills 放在该目录下；参见[位于 `~/.config` 下的 Target](../targets/supported-targets.md#targets-under-config)。
+
 :::note
 如果你在初始设置之后才设置 `XDG_CONFIG_HOME`，需要手动将现有的 `~/.config/skillshare/` 目录移动到新位置。
 :::
@@ -249,7 +251,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 
 ### SKILLSHARE_THEME
 
-CLI 和 TUI 输出的配色：`light`、`dark` 或 `auto`。取值为 `auto`、未知值或未设置时，skillshare 会向终端查询背景色，无法查询或没有应答则使用 `dark`。[`doctor`](/docs/reference/commands/doctor) 会报告当前使用的主题。
+CLI 和 TUI 输出的配色：`light`、`dark` 或 `auto`。取值为 `auto`、未知值或未设置时，skillshare 会向终端查询背景色，最多等待 300 毫秒。没有应答时，若设置了 `COLORFGBG` 则从中读取背景色，否则使用 `dark`。设为 `light` 或 `dark` 时不会查询。[`doctor`](/docs/reference/commands/doctor) 会报告当前使用的主题。
 
 ```bash
 export SKILLSHARE_THEME=light
@@ -267,7 +269,7 @@ NO_COLOR=1 skillshare status
 
 ### CI / TERM
 
-在 Windows 以外，只有 stdin 和 stdout 都是终端、未设置 `CI`，且 `TERM` 既不为空也不是 `dumb` 时，skillshare 才会向终端查询背景色。其他情况下，未设置 `SKILLSHARE_THEME` 时，使用 `dark` 配色。
+在 Windows 以外，只有 stdin 和 stdout 都是终端、未设置 `CI`，且 `TERM` 既不为空也不是 `dumb` 时，skillshare 才会向终端查询背景色。其他情况下，未设置 `SKILLSHARE_THEME` 时，使用 `dark` 配色。在 screen 或 tmux 中（`TERM` 以 `screen` 或 `tmux` 开头）不会查询，只读取 `COLORFGBG`。
 
 ---
 
@@ -520,6 +522,28 @@ $env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
 
 ---
 
+## HTTPS 归档 {#archive-limits}
+
+[从 HTTPS 归档 URL 安装 skill](/docs/reference/commands/install#https-zip-archives) 时的上限。每个变量都接受正整数；其他值会保留默认值，大于 `1099511627776`（1 TiB）的值按该值处理。默认值与 Vercel `skills` CLI 相同。
+
+### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
+
+归档下载的最大大小，单位为字节。默认 `10485760`（10 MiB）。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
+
+解压后文件的最大总大小，单位为字节。默认 `26214400`（25 MiB）。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
+
+归档可包含的最大条目数。默认 `1000`。
+
+```bash
+SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
+```
+
+---
+
 ## Git SSL / TLS {#git-ssl--tls}
 
 这些标准 Git 环境变量会被传递给所有 git 操作。对于使用自签名证书或内部 CA 的自建 Git 服务器（GitLab、Gitea 等）非常有用。
@@ -585,9 +609,12 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 | `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` 及其他 Agent home | Claude Code、Codex、OpenCode、Pi、Oh My Pi、Grok、Copilot 等 | 在变量所指的 home 中写入该 Agent 的全局 MCP 和 hook 文件；[原生目标位置](/docs/reference/commands/mcp#native-destinations)列出了这些文件。对于 Claude Code、Codex、OpenCode、Pi 和 Oh My Pi，当变量值与已声明的 [account 的 `config_dir`](/docs/reference/targets/configuration#agent-config-dir) 一致时，普通 target 仍保持使用其默认 home |
 | `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | 全局 [plugin](/docs/reference/commands/plugin) 同步会遵循绝对路径的 `OPENCODE_CONFIG`。设置了 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_DIR` 时，项目 plugin 同步会拒绝执行；设置了 `OPENCODE_CONFIG_CONTENT` 时，任何 plugin 同步都会拒绝执行。设置了 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_CONTENT` 时，[Hooks](/docs/reference/commands/hooks) 会拒绝管理 OpenCode 注册 |
 | `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare 不再把 OpenCode 此时会跳过的文件夹（如 `~/.claude/skills` 和 `.claude/skills`）算作 OpenCode 会读取的文件夹；[`doctor`](/docs/reference/commands/doctor) 会报告它们 |
+| `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) 也会统计这个绝对路径文件夹中 Pi 会话日志里的 skill 加载 |
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 与 `PI_CODING_AGENT_DIR` 一样，会阻止 OMP [plugin 管理](/docs/reference/commands/plugin) |
 | `PI_CONFIG_FILES` | Oh My Pi | 由于配置叠加层可能改变它，会把已启用的 OMP 扩展报告为未知 |
+| `XDG_DATA_HOME` | Muse Code | Muse 把已安装的 plugin 保存在 `$XDG_DATA_HOME/muse` 下。Skillshare 会把它安装到那里的 [plugin](/docs/reference/commands/plugin) 绑定到该文件夹，因此变量改变后，在你改回之前会阻止它们。Muse 账号的 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) 只会为该账号设为 `XDG_DATA_HOME`；当该变量指向某个账号的 store 时，普通的 `muse` target 会被阻止 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target 的 home，代替 `~/.config/herdr-app` |
+| `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode、Kilo Code、Goose、Crush | 全局 skills、agents、指示文件以及 Goose 的 MCP `config.yaml` 放入该工具读取它们的位置；参见[各工具自己的文件夹变量](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | 全局 skills 放入 `<CLAW_CONFIG_HOME>/skills`；参见[支持的 target](/docs/reference/targets/supported-targets) |
 | `DSH_HOME` | DeepSeek Harness | 全局 skills 放入 `<DSH_HOME>/skills`；参见[支持的 target](/docs/reference/targets/supported-targets) |
 | `GLAB_CONFIG_DIR` | GitLab Duo | 全局 skills 放入 `<GLAB_CONFIG_DIR>/skills`；参见[支持的 target](/docs/reference/targets/supported-targets) |
@@ -659,6 +686,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | 通用 git clone 认证（回退） | 无 |
 | `SKILLSHARE_CODEX_CLI` | 这台机器上 plugin 命令使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安装位置 |
 | `SKILLSHARE_OPENCODE_CLI` | 这台机器上 plugin 命令和 hooks 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS 归档下载的最大大小，单位为字节 | `10485760`（10 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS 归档解压后的最大大小，单位为字节 | `26214400`（25 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS 归档的最大条目数 | `1000` |
 | `GIT_SSL_CAINFO` | 自定义 CA 证书包路径 | 系统默认 |
 | `GIT_SSL_NO_VERIFY` | 禁用 SSL 证书验证 | `false` |
 | `GIT_SSH_COMMAND` | git 使用的 SSH 命令 | Git 的默认值；`init --remote` 检查使用 batch 模式 |

@@ -273,14 +273,14 @@ func (r externalRules) element(item any) bool {
 }
 
 // handlerCommands lists what a command handler runs: its command, a Copilot
-// handler's bash and powershell, or exec followed by its args. Other handler types
-// run none.
+// handler's bash and powershell, exec followed by its args, or a Muse handler's
+// Windows command and onFailure handler. Other handler types run none.
 func handlerCommands(h map[string]any) []string {
 	if kind, set := h["type"]; set && kind != "command" {
 		return nil
 	}
 	var commands []string
-	for _, key := range []string{"command", "bash", "powershell"} {
+	for _, key := range []string{"command", "bash", "powershell", "commandWindows", "command_windows"} {
 		if command, ok := h[key].(string); ok {
 			commands = append(commands, command)
 		}
@@ -295,6 +295,9 @@ func handlerCommands(h map[string]any) []string {
 		}
 		commands = append(commands, strings.Join(words, " "))
 	}
+	if next, ok := h["onFailure"].(map[string]any); ok {
+		commands = append(commands, handlerCommands(next)...)
+	}
 	return commands
 }
 
@@ -308,7 +311,8 @@ func (r externalRules) command(command string) bool {
 }
 
 // hookHandlers lists the handlers in an element: the element itself, the hooks of a
-// matcher group, or those under each event of an Antigravity block.
+// matcher group, or those under each event of an Antigravity block, in event order
+// so the commands listed for it do not depend on map order.
 func hookHandlers(item any) []map[string]any {
 	obj, ok := item.(map[string]any)
 	if !ok {
@@ -329,8 +333,8 @@ func hookHandlers(item any) []map[string]any {
 		}
 	}
 	var out []map[string]any
-	for _, value := range obj {
-		list, ok := value.([]any)
+	for _, key := range sortedKeys(obj) {
+		list, ok := obj[key].([]any)
 		if !ok {
 			continue
 		}

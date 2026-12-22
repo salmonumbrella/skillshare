@@ -22,6 +22,8 @@ skillshare sync --json         # JSON output
 skillshare sync -g             # Force global mode
 ```
 
+With `--json`, each `details` entry carries that target's `warnings` (unmatched include, an exclude that removes every included skill, failed prunes). `sync agents --json` prints `{"agents": [...], "duration": ...}` with one row per agent target in the same shape; `sync --all --json` adds those rows as `agents`.
+
 Before linking, `sync` adopts the install record of a skill moved by hand (`mv`) when exactly one unchanged copy with that name exists; it never removes a record. `--dry-run` adopts nothing.
 
 An active skill profile adds an AND selection layer before target filters and routing. Sync reports its desired selection separately from observed target counts. With active or pending profile state, modified managed copies and unmanaged content are kept across target mode changes. Warnings identify kept entries; a full eligible-target sync clears pending only when every eligible target completes. `sync --discard-edits` requires active or pending profile state and verifies a snapshot of the listed edits before writers may remove them. Text and JSON report snapshot paths, restore commands and retention. `--force` does not authorize pruning a departing modified copy. Missing or unusable active state refuses skill sync; repair with `profile use <name>` or `profile use --none`. See [profiles.md](profiles.md).
@@ -127,6 +129,8 @@ skillshare collect --all --force   # Skip confirmation
 skillshare collect -p --json       # Project JSON output
 skillshare collect -p agents --json   # Project agent JSON output
 ```
+
+Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
 
 ## commit and Git scope
 

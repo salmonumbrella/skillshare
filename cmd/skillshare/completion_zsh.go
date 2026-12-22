@@ -107,8 +107,8 @@ _skillshare() {
                         '--tools-allow[Only these tools, comma-separated, * matches any characters; empty clears]:tools:' \
                         '--tools-deny[Never these tools, comma-separated, * matches any characters; empty clears]:tools:' \
                         '--pi-options[Other Pi built-in per-server fields as JSON]:json:' \
-                        '--target[Receiving client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio openclaw warp windsurf pi omp)' \
-                        '--from[Import client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio openclaw warp windsurf pi omp)' \
+                        '--target[Receiving client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp)' \
+                        '--from[Import client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp)' \
                         '--url[MCP endpoint]:url:' \
                         '--file[Import file]:file:_files' \
                         '--sync[Sync after saving]' \
@@ -166,8 +166,8 @@ _skillshare() {
                 plugin)
                     _arguments \
                         '1:command:(add discover import unimport list inspect sync check update enable disable remove prune unpack)' \
-                        '--target[Receiving target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp herdr-app)' \
-                        '--from[Import target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok kimi hermes devin pi opencode omp)' \
+                        '--target[Receiving target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app)' \
+                        '--from[Import target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp)' \
                         '--plugin[Source plugin]:name:' \
                         '--name[Logical package name]:name:' \
                         '--source-ref[Git branch, tag or commit]:ref:' \
@@ -192,6 +192,9 @@ _skillshare() {
                         '--yes[Confirm MCP servers that run something else (unpack, update)]' \
                         '-y[Confirm MCP servers that run something else (unpack, update)]' \
                         '--skip-audit[Skip security audit]' \
+                        '--share[Share the native ID in config (import)]' \
+                        '--accept-native[Install declared native IDs (sync, update)]' \
+                        '--machine-local[Save the selection on this machine only (enable, disable)]' \
                         '--audit-threshold[Override audit block threshold]:threshold:' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
@@ -454,7 +457,7 @@ _skillshare() {
                     _arguments \
                         '1:project command:(list show add edit sync remove localize share)' \
                         '2:project: ' \
-                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crush cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder)' \
+                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder)' \
                         '--name[Set project name]:name: ' \
                         '--skills[Enable skills]' \
                         '--no-skills[Disable skills]' \
@@ -506,9 +509,10 @@ _skillshare() {
                         '--add-agent-exclude[Add agent exclude filter]:pattern:' \
                         '--remove-agent-include[Remove agent include filter]:pattern:' \
                         '--remove-agent-exclude[Remove agent exclude filter]:pattern:' \
-                        '--agent[With add: the Agent this is another account of]:agent:(claude codex opencode pi omp)' \
+                        '--agent[With add: the Agent this is another account of]:agent:(claude codex opencode pi omp muse)' \
                         '--config-dir[With add: the config directory of that account]:dir:_files -/' \
                         '--cli[With add: the executable that runs its plugin commands]:executable:_command_names' \
+                        '--data-dir[With add: the folder a Muse account reads as $XDG_DATA_HOME/muse]:directory:_files -/' \
                         '--skills=[Sync skills to this target]:enabled:(true false)' \
                         '--no-skills[With add: do not sync skills]' \
                         '--all[With remove: remove all targets]' \
@@ -798,6 +802,7 @@ _skillshare() {
                                 extras_sub_flags=(
                                     '--force[Skip confirmation]'
                                     '-f[Skip confirmation]'
+                                    '--prune[Project extras: also take delivered files out]'
                                 )
                                 ;;
                             collect)
@@ -856,6 +861,7 @@ _skillshare() {
                         '--kind[Resource kind]:kind:(skill agent)' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
+                        '--json[JSON output]' \
                         $global_flags \
                         '--help[Show help]' \
                         '-h[Show help]'
@@ -865,6 +871,7 @@ _skillshare() {
                         '--kind[Resource kind]:kind:(skill agent)' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
+                        '--json[JSON output]' \
                         $global_flags \
                         '--help[Show help]' \
                         '-h[Show help]'

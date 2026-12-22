@@ -138,7 +138,10 @@ func (s *Server) handleSaveProject(w http.ResponseWriter, r *http.Request) {
 		}
 		root = body.Root
 	}
-	result, err := s.projectService().Put(root, config.ManagedProject{Name: body.Name, Targets: body.Targets, Skills: body.Skills.config(), Agents: body.Agents.config(), GitExclude: body.GitExclude}, projects.PutOptions{Create: body.Create, Storage: body.Storage})
+	entry := config.ManagedProject{Name: body.Name, Targets: body.Targets, Skills: body.Skills.config(), Agents: body.Agents.config(), GitExclude: body.GitExclude}
+	// The dashboard does not edit extras; an edit keeps the declared ones.
+	entry.Extras = s.cfg.Projects[root].Extras
+	result, err := s.projectService().Put(root, entry, projects.PutOptions{Create: body.Create, Storage: body.Storage})
 	if err != nil {
 		status := http.StatusBadRequest
 		switch {
@@ -158,6 +161,8 @@ func (s *Server) handleSaveProject(w http.ResponseWriter, r *http.Request) {
 	if body.Create {
 		action = "add"
 	}
+	// The saved key can be spelled differently from the one sent.
+	root = result.Item.Root
 	s.writeOpsLog("project", "ok", start, map[string]any{"action": action, "root": root, "scope": "ui"}, "")
 	writeJSON(w, map[string]any{"success": true, "root": root, "origin": result.Item.Origin, "originPath": result.Item.OriginPath})
 }

@@ -9,7 +9,7 @@ description: |
   noninteractive automation, and guidance for the terminal UI.
 argument-hint: "[command] [target] [--json] [--dry-run] [-p|-g]"
 metadata:
-  version: v0.37.1
+  version: v0.38.8
 ---
 
 # Skillshare CLI
@@ -136,6 +136,7 @@ skillshare sync
 Run the requested operation, not this entire example sequence. Quote glob patterns so
 Skillshare receives them unchanged. Disabling uses ignore rules; when a `✗` line says "still enabled" or
 "still disabled", another rule decides that state, so edit the file it names.
+Add `--json` to `disable` or `enable` for one JSON document with each argument's result.
 Uninstall of installed
 content uses trash. A global tracked declaration without a checkout is removed as
 metadata only, with no trash undo; see [install.md](references/install.md#uninstall)
@@ -170,7 +171,8 @@ skillshare project remove app --dry-run --json
 `-p`. New projects are saved in `config.yaml`, or on this machine only with
 `--machine-local` or `projects_storage: machine-local` (`--shared` overrides the setting);
 `localize` and `share` move one between the two. `--git-exclude` lists what sync
-delivers into the checkout's `.git/info/exclude` (default: `projects_git_exclude`). Removing a local copy of a `config.yaml`
+delivers into the checkout's `.git/info/exclude` (default: `projects_git_exclude`). A project
+entry's `extras` list syncs extras into that folder (edit with `extras <project>@<extra> -g`; see references/extras.md). Removing a local copy of a `config.yaml`
 project keeps `config.yaml`'s version unless `--shared` is given. Edit filters replace lists. Removal detaches skills and keeps agent files;
 JSON removal requires `--yes` unless previewing. `--scan DIR` also adds each Git checkout
 below DIR with the same settings and only adds; rerun it after a new clone or worktree.

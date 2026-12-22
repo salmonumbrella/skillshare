@@ -248,6 +248,11 @@ func cmdSyncMCP(args []string) error {
 	if o.piOptions != nil || o.toolFlags() || o.name != "" || o.url != "" || o.from != "" || o.file != "" || len(o.command) > 0 || o.targets != nil || o.replace || o.sync || o.disabled || o.keepFiles {
 		return fmt.Errorf("sync mcp accepts only --dry-run, --json, --revision, --replace-entry and scope flags")
 	}
+	if service.ProjectRoot != "" {
+		if err := prepareProject(service.ProjectRoot, o.json, !o.dryRun); err != nil {
+			return err
+		}
+	}
 	if o.dryRun {
 		p, err := service.PreviewResolved(o.replaceEntries)
 		if err != nil {

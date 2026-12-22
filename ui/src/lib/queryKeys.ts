@@ -9,6 +9,7 @@ export const queryKeys = {
     all: ['skills'] as const,
     detail: (name: string) => ['skills', name] as const,
     detailOfKind: (name: string, kind?: string) => ['skills', name, kind] as const,
+    files: ['skill-file'] as const,
     file: (name: string, path: string) => ['skill-file', name, path] as const,
     localChanges: (relPath: string) => ['skill-local-changes', relPath] as const,
     upstreamChanges: (relPath: string) => ['skill-upstream-changes', relPath] as const,
@@ -170,6 +171,8 @@ export const queryKeys = {
   preview: (source: string) => ['preview', source] as const,
   extrasDiff: (name?: string) => ['extras-diff', name ?? '__all'] as const,
   analyze: ['analyze'] as const,
+  // Under `analyze`, so invalidating that refreshes it too.
+  analyzeCachedUsage: ['analyze', 'cached-usage'] as const,
   doctor: ['doctor'] as const,
   skillignore: ['skillignore'] as const,
   agentignore: ['agentignore'] as const,

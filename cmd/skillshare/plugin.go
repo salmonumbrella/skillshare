@@ -53,6 +53,12 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			o.acceptAudit = true
 		case "--yes", "-y":
 			o.yes = true
+		case "--share":
+			o.request.Share = true
+		case "--machine-local":
+			o.request.MachineLocal = true
+		case "--accept-native":
+			o.request.AcceptNative = true
 		case "--place":
 			o.request.HerdrPanel = true
 		case "--no-place":
@@ -104,6 +110,10 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 	if (o.acceptAudit || o.yes) && o.request.Action != "update" {
 		return o, fmt.Errorf("--accept-audit and --yes are only supported for update")
 	}
+	// Bundle commands return before the plugin service validates the request.
+	if o.request.MachineLocal && o.request.Action != "enable" && o.request.Action != "disable" {
+		return o, fmt.Errorf("--machine-local is only supported for enable or disable")
+	}
 	// A Herdr mod's panel goes into the layout in use when the mod can show one.
 	o.request.HerdrAuto = o.request.Action == "add" && !o.noPlace
 	switch o.request.Action {
@@ -149,7 +159,7 @@ func pluginAccounts(cfg *config.Config) map[string]plugin.Account {
 	accounts := map[string]plugin.Account{}
 	for name, target := range cfg.Targets {
 		if target.Agent != "" && target.ConfigDir != "" {
-			accounts[name] = plugin.Account{Agent: target.Agent, Dir: target.ConfigDir, CLI: target.CLI}
+			accounts[name] = plugin.Account{Agent: target.Agent, Dir: target.ConfigDir, CLI: target.CLI, DataDir: target.DataDir}
 		}
 	}
 	return accounts
@@ -210,6 +220,11 @@ func runPluginCommand(args []string) error {
 	o, err := parsePluginOptions(rest)
 	if err != nil {
 		return err
+	}
+	if o.request.Action == "sync" && s.ProjectRoot != "" {
+		if err := prepareProject(s.ProjectRoot, o.json, !o.dryRun); err != nil {
+			return err
+		}
 	}
 	bundleSvc := bundleServiceFromPluginService(s)
 	isBundleTarget := false
@@ -344,6 +359,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					}
 					if b.Imported && b.ID == "" {
 						mark, state = ui.MarkWarn, "Import required on this machine"
+						if b.Native != "" {
+							mark, state = ui.MarkWarn, "native install required; run skillshare plugin sync"
+						}
 					}
 					if b.Cleanup {
 						mark, state = ui.MarkWarn, "local cleanup required"
@@ -351,7 +369,18 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					if b.ContextChanged {
 						mark, state = ui.MarkWarn, "native account changed; restore its previous settings to resolve local state"
 					}
-					ui.Row(mark, name, target+" · "+state+ui.DimText(" · "+b.ID), width)
+					if b.MachineLocal {
+						word := "disabled"
+						if b.Selected() {
+							word = "enabled"
+						}
+						state += " · " + word + " on this machine only"
+					}
+					id := b.ID
+					if id == "" {
+						id = b.Native
+					}
+					ui.Row(mark, name, target+" · "+state+ui.DimText(" · "+id), width)
 				}
 			}
 		}
@@ -577,6 +606,11 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			}
 		}
 		return nil
+	}
+	if p.Blocked && !o.json {
+		// Say which targets block and why; applying would only say that something does.
+		printPluginPlan(p)
+		return fmt.Errorf("plugin changes are blocked")
 	}
 	start := time.Now()
 	result, err := s.Apply(ctx, r, p.Revision)

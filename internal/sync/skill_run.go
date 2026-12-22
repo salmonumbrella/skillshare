@@ -14,6 +14,10 @@ import (
 // other than the source. Force replaces the link.
 var ErrSymlinkConflict = errors.New("conflict")
 
+// ErrLocalEdits marks a switch to symlink mode that stopped to keep the
+// target's own edits. Force discards them.
+var ErrLocalEdits = errors.New("local edits would be lost")
+
 // SkillTarget is one target a skill sync visits.
 type SkillTarget struct {
 	Name   string
@@ -56,7 +60,7 @@ type SkillTargetResult struct {
 	DirCreated string
 	// SymlinkStatus is the target path's status before a symlink-mode sync.
 	SymlinkStatus  TargetStatus
-	Warnings       []string // prune failure, the prune's own warnings, then the kept user folders
+	Warnings       []string // an exclude that removes every included skill, prune failure, the prune's own warnings, then the kept user folders
 	PruneError     string
 	FailedRemovals []string
 	// UnmatchedIncludes are the include patterns that select no skill;
@@ -86,6 +90,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 			break
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
+		res.warnExcludedAll(sc, skills)
 		prune, err := PruneOrphanLinksWithSkills(PruneOptions{
 			ProfileAware: opts.ProfileAware, IgnorePatterns: opts.IgnorePatterns, Discard: opts.Discard, Profile: sc.Profile,
 			SharedTargets: sc.SharedTargets,
@@ -113,6 +118,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 			break
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
+		res.warnExcludedAll(sc, skills)
 		prune, err := pruneOrphanCopiesWithPolicy(t.Name, sc, skills, opts.DryRun, opts.Source, opts.ProfileAware, opts.Discard, opts.IgnorePatterns)
 		res.addPrune(prune, err)
 
@@ -132,7 +138,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 				os.Remove(sc.Path)
 			}
 		}
-		res.Err = SyncTarget(t.Name, t.Target, opts.Source, opts.DryRun, opts.ProjectRoot)
+		res.Err = SyncTarget(t.Target, opts)
 	}
 	if len(res.KeptLocal) > 0 {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", res.Name, keptLocalWarning(res.KeptLocal)))
@@ -165,6 +171,15 @@ func (res SkillTargetResult) UnmatchedWarnings() []string {
 		warnings = append(warnings, fmt.Sprintf("%s: %s", res.Name, u.Warning()))
 	}
 	return warnings
+}
+
+// warnExcludedAll reports a target whose exclude removes every skill its
+// include selects. Callers skip it for a partial source, which may hold an
+// included skill the exclude does not name.
+func (res *SkillTargetResult) warnExcludedAll(sc config.ResourceTargetConfig, skills []DiscoveredSkill) {
+	if skillsExcludeEveryInclude(skills, sc.Include, sc.Exclude) {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", res.Name, skillsExcludedWarning))
+	}
 }
 
 // addPrune records a prune's removals and reports its failure and warnings.

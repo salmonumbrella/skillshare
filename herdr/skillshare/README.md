@@ -77,13 +77,15 @@ use the update instructions below instead.
    your existing custom layout, preserving all unrelated nodes and properties. Add or reuse:
    - a toggle block after the tab bar:
      `{ "id": "skillshare-toggle", "type": "block", "content": { "mod": "skillshare", "props": { "role": "toggle" } }, "size": { "px": 118 } }`
-     On Linux and Windows with a `"titlebar": "none"` root, the tabs mod draws the window
-     controls at its right end: put the toggle before the tab bar, with `"side": "left"` in `props`.
+     The tab bar is the block whose mod is `tabs` or, in Herdr's current `main` layout,
+     `sheet-tabs`; the toggle matches whichever it sits beside. On Linux and Windows with a
+     `"titlebar": "none"` root, that mod draws the window controls at its right end: put the
+     toggle before the tab bar, with `"side": "left"` in `props`.
    - a column beside the work area:
      `{ "id": "skillshare-panel", "type": "column", "children": [{ "id": "skillshare", "type": "block", "content": { "mod": "skillshare" } }], "size": { "px": 400 }, "min": 380, "max": 720 }`
 3. Run `herdr-app check ~/.config/herdr-app/mods/skillshare`.
 
-The panel lives in its own layout node instead of the per-space `panel` stack. Herdr's tabs mod
+The panel lives in its own layout node instead of the per-space `panel` stack. Herdr's tab bar mod
 restores that stack per space, so a panel there closes when you switch spaces. This node's
 shown or hidden state is a layout click, which Herdr keeps across spaces and restarts.
 
@@ -168,6 +170,7 @@ nothing waiting Overview says how many extras need a look instead of "Everything
 For skills and agents, In sync switches between List and By source (the default), which folds
 rows from the same repository, or local ones, into collapsible groups. A source with one row stays
 a plain row, and a filter opens every group.
+In sync shows up to 150 items per page across open groups and standalone rows. Previous and Next keep the filter and open groups. Changing the filter searches all items and returns to the first page.
 
 Hook rows name their agents or planned changes, and their preview shows the description, agents
 and native files. Top-level declared hooks offer confirmed Enable, Disable and Remove actions;

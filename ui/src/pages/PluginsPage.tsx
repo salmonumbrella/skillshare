@@ -6,6 +6,7 @@ import {
   CircleArrowUp,
   Download,
   FolderOpen,
+  HardDrive,
   Package,
   PanelRight,
   Pause,
@@ -14,11 +15,13 @@ import {
   RefreshCw,
   Share2,
   Trash2,
+  TriangleAlert,
   X,
 } from 'lucide-react';
 import {
   byPlugin,
   manageableTargets,
+  nativeShareTarget,
   piShareCommand,
   shareAgent,
   pluginShareCommand,
@@ -28,6 +31,7 @@ import {
   type PluginInventory,
   type PluginPlan,
 } from '../api/plugins';
+import AgentIcon from '../components/AgentIcon';
 import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
@@ -47,6 +51,7 @@ import { updateAvailable as bundleUpdateAvailable } from '../components/bundles/
 import BundleAddDialog from '../components/plugins/BundleAddDialog';
 import PluginAddDialog from '../components/plugins/PluginAddDialog';
 import PluginFilesDialog from '../components/plugins/PluginFilesDialog';
+import PluginLocalDialog from '../components/plugins/PluginLocalDialog';
 import PluginShareDialog from '../components/plugins/PluginShareDialog';
 import PluginUpdateDialog from '../components/plugins/PluginUpdateDialog';
 import UnpackedPluginRow from '../components/plugins/UnpackedPluginRow';
@@ -61,6 +66,7 @@ import {
   importPackageNames,
   importRequest,
   installedVersion,
+  packageRecipe,
   usePluginsFlow,
 } from '../components/plugins/pluginsFlow';
 import PluginList, { VersionChange } from '../components/plugins/PluginList';
@@ -126,7 +132,7 @@ export default function PluginsPage() {
     name?: string;
     targets?: PluginTarget[];
     bound?: PluginInventory['packages'][string]['bindings'];
-    recorded?: PluginInventory['packages'][string];
+    recorded?: ReturnType<typeof packageRecipe>;
   } | null>(null);
   // A target page links here with ?add=<target> to add a plugin for that target.
   const [params, setParams] = useSearchParams();
@@ -140,9 +146,14 @@ export default function PluginsPage() {
   const editBundle = params.get('bundle');
   const [importing, setImporting] = useState(false);
   const [importNames, setImportNames] = useState<Record<string, string>>({});
+  // Record each Claude or Codex import's native ID in shared config, so other machines install it natively.
+  const [shareNative, setShareNative] = useState(false);
   // Rows ticked for one batch import, as `${target}:${id}`.
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // The Agent the import dialog lists, picked on its left.
+  const [importAt, setImportAt] = useState('');
   const [sharing, setSharing] = useState<string[] | null>(null);
+  const [localFor, setLocalFor] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState<{ name: string; source?: string } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
   // Packages ticked for the selection bar, across every section.
@@ -174,6 +185,7 @@ export default function PluginsPage() {
     apply,
     selectTarget,
     selectMany,
+    selectLocal,
     check,
     updateMany,
     importMany,
@@ -235,7 +247,7 @@ export default function PluginsPage() {
   const shareable = packages
     .map(([name, pack]) => {
       const bound = Object.values(pack.bindings);
-      const command = pluginShareCommand(name, bound.find((b) => b?.source) ?? pack);
+      const command = pluginShareCommand(name, packageRecipe(pack));
       if (command) return { name, pi: false, command, quiet: `${command} --no-tui` };
       // Pi's own source for the package: recorded as the source when Skillshare added it, as the binding's id when it was imported.
       const npm =
@@ -351,6 +363,17 @@ export default function PluginsPage() {
               },
             ]
           : []),
+        // A package with no Agent yet has no selection to set.
+        ...(Object.keys(bindings).length > 0
+          ? [
+              {
+                key: 'local',
+                label: t('plugins.local.menu'),
+                icon: <HardDrive size={14} />,
+                onSelect: () => setLocalFor(name),
+              },
+            ]
+          : []),
         {
           key: 'remove',
           label: t('plugins.remove'),
@@ -456,7 +479,7 @@ export default function PluginsPage() {
             name,
             source,
             bound: data.packages[name]?.bindings,
-            recorded: data.packages[name],
+            recorded: packageRecipe(data.packages[name]),
           })
         }
       >
@@ -474,13 +497,31 @@ export default function PluginsPage() {
     const pickable = locked
       ? []
       : importable.filter((i) => !i.filtered).map((i) => `${h.target}:${i.id}`);
-    return { h, locked, importable, pickable };
+    return {
+      h,
+      locked,
+      importable,
+      pickable,
+      ticked: pickable.filter((k) => picked.has(k)).length,
+    };
   });
+  // Until one is picked, the dialog opens on the first Agent with something to import.
+  const importShown =
+    importHosts.find(({ h }) => h.target === importAt) ??
+    importHosts.find(({ importable }) => importable.length > 0) ??
+    importHosts[0];
+  const importFor = (target: string, id: string) =>
+    importRequest(
+      target,
+      id,
+      importNames[`${target}:${id}`],
+      shareNative && nativeShareTarget(data?.targetDefinitions, target),
+    );
   // A tick on a row that stopped being pickable since (a refetch filtered it) is not sent.
   const pickedRequests = importHosts.flatMap(({ h, importable, pickable }) =>
     importable
       .filter((i) => picked.has(`${h.target}:${i.id}`) && pickable.includes(`${h.target}:${i.id}`))
-      .map((i) => importRequest(h.target, i.id, importNames[`${h.target}:${i.id}`])),
+      .map((i) => importFor(h.target, i.id)),
   );
   const togglePicks = (keys: string[], on: boolean) =>
     setPicked((prev) => {
@@ -493,7 +534,14 @@ export default function PluginsPage() {
     });
   const addActions = (
     <>
-      <Button variant="secondary" disabled={busy} onClick={() => setImporting(true)}>
+      <Button
+        variant="secondary"
+        disabled={busy}
+        onClick={() => {
+          setImportAt('');
+          setImporting(true);
+        }}
+      >
         <Download size={15} />
         {t('plugins.import')}
       </Button>
@@ -855,6 +903,16 @@ export default function PluginsPage() {
       {sharing && (
         <PluginShareDialog plugins={shareable} initial={sharing} onClose={() => setSharing(null)} />
       )}
+      {localFor && data?.packages[localFor] && (
+        <PluginLocalDialog
+          inventory={data}
+          name={localFor}
+          busy={busy}
+          failure={failure}
+          onSave={(picks) => selectLocal(localFor, picks)}
+          onClose={() => setLocalFor(null)}
+        />
+      )}
       {browsing && (
         <PluginFilesDialog
           name={browsing.name}
@@ -921,8 +979,8 @@ export default function PluginsPage() {
         onClose={() => setImporting(false)}
         preventClose={busy}
         ariaLabel={t('plugins.import')}
-        maxWidth="2xl"
         padding="none"
+        className="!max-w-[1120px] !bg-bg"
       >
         <DialogHeader
           title={t('plugins.import')}
@@ -930,8 +988,55 @@ export default function PluginsPage() {
           onClose={() => setImporting(false)}
           closeDisabled={busy}
         />
-        <div className="db overflow-y-auto">
-          <div className="ss-list">
+        <div className="flex h-[620px] max-h-[calc(100vh-240px)] min-h-0 gap-5 px-[22px] pt-[18px]">
+          <nav
+            aria-label={t('plugins.hostsTitle')}
+            className="flex w-[188px] shrink-0 flex-col gap-px overflow-y-auto"
+          >
+            <span className="px-2.5 pb-2 pt-0.5 text-xs font-medium text-ink-3">
+              {t('plugins.hostsTitle')}
+            </span>
+            {importHosts.map(({ h, importable, pickable, ticked }) => {
+              const on = h.target === importShown?.h.target;
+              // An Agent whose CLI could not be read says so here too, not only once it is opened.
+              // A CLI that is not installed, or an Agent Skillshare cannot manage yet
+              // (`plugins.problem.<agent>`), is not a failure: its reason shows only on the right.
+              const failed =
+                h.installed.length === 0 &&
+                h.errorKey !== 'plugins.error.cliMissing' &&
+                !h.errorKey?.startsWith('plugins.problem.')
+                  ? keyedText(t, h.errorKey, h.error, h.errorArgs)
+                  : '';
+              return (
+                <button
+                  key={h.target}
+                  type="button"
+                  className={`ss-nv shrink-0 text-left transition-colors duration-150 ${on ? 'on' : ''}`}
+                  aria-current={on || undefined}
+                  onClick={() => setImportAt(h.target)}
+                >
+                  <AgentIcon target={h.target} size={16} />
+                  <span className="min-w-0 flex-1 truncate">
+                    {pluginTargets[h.target]?.label ?? h.target}
+                  </span>
+                  {failed && (
+                    <TriangleAlert size={13} className="shrink-0 text-bad" aria-label={failed} />
+                  )}
+                  <span className="shrink-0 font-mono text-xs text-ink-3">
+                    {pickable.length > 0 ? `${ticked} / ${pickable.length}` : importable.length}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+          <section
+            aria-label={
+              importShown
+                ? (pluginTargets[importShown.h.target]?.label ?? importShown.h.target)
+                : t('plugins.hostsTitle')
+            }
+            className="ss-list flex min-w-0 flex-1 flex-col"
+          >
             {!hostsReady && (
               <div className="ss-r gap-2 text-[13px] text-ink-2">
                 <Spinner size="sm" />
@@ -941,107 +1046,122 @@ export default function PluginsPage() {
             {!hostsReady && hostsSlow && (
               <div className="ss-r !min-h-0 text-xs text-ink-3">{t('plugins.hostsSlow')}</div>
             )}
-            {importHosts.map(({ h, locked, importable, pickable }) => {
-              const all = pickable.length > 0 && pickable.every((k) => picked.has(k));
-              return (
-                <div key={h.target}>
-                  <div className="ss-gh">
-                    {pickable.length > 0 && (
-                      <Checkbox
-                        label={pluginTargets[h.target]?.label ?? h.target}
-                        hideLabel
-                        checked={all}
-                        indeterminate={!all && pickable.some((k) => picked.has(k))}
-                        disabled={busy}
-                        onChange={(on) => togglePicks(pickable, on)}
-                      />
-                    )}
-                    <AgentTile target={h.target} />
-                    <span className="font-semibold">
-                      {pluginTargets[h.target]?.label ?? h.target}
-                    </span>
-                    <span className="ss-cnt">{importable.length}</span>
-                  </div>
-                  {h.installed.length === 0 && (
-                    <div className="ss-r !min-h-11">
-                      <span className="text-[13px] text-ink-3">
-                        {keyedText(t, h.errorKey, h.error, h.errorArgs) || t('plugins.absent')}
-                      </span>
-                    </div>
-                  )}
-                  {h.installed.length > 0 && importable.length === 0 && (
-                    <div className="ss-r !min-h-11">
-                      <span className="text-[13px] text-ink-3">{t('plugins.allManaged')}</span>
-                    </div>
-                  )}
-                  {importable.map((i) => (
-                    <div key={i.id} className="ss-r !min-h-11">
+            {importHosts
+              .filter((x) => x === importShown)
+              .map(({ h, locked, importable, pickable, ticked }) => {
+                const all = pickable.length > 0 && pickable.every((k) => picked.has(k));
+                return (
+                  <div key={h.target} className="flex min-h-0 flex-1 flex-col">
+                    <div className="flex h-[50px] shrink-0 items-center gap-3 px-4 [border-bottom:var(--sep)]">
                       {pickable.length > 0 && (
                         <Checkbox
-                          label={`${i.id} (${pluginTargets[h.target]?.label ?? h.target})`}
+                          label={pluginTargets[h.target]?.label ?? h.target}
                           hideLabel
-                          checked={picked.has(`${h.target}:${i.id}`)}
-                          disabled={busy || !pickable.includes(`${h.target}:${i.id}`)}
-                          onChange={(on) => togglePicks([`${h.target}:${i.id}`], on)}
-                        />
-                      )}
-                      <span
-                        className="min-w-0 flex-1 truncate font-mono text-[13px] font-semibold"
-                        title={i.id}
-                      >
-                        {i.id}
-                      </span>
-                      {i.enabledKnown !== false && !i.enabled && (
-                        <span className="ss-tag">{t('plugins.nativeDisabled')}</span>
-                      )}
-                      <span className="font-mono text-xs text-ink-3">{i.version}</span>
-                      {importPackageNames(data, h.target).length > 0 && (
-                        <Select
-                          ariaLabel={t('resources.col.name')}
-                          size="sm"
+                          checked={all}
+                          indeterminate={!all && pickable.some((k) => picked.has(k))}
                           disabled={busy}
-                          value={
-                            importRequest(h.target, i.id, importNames[`${h.target}:${i.id}`])
-                              .name ?? ''
-                          }
-                          options={[
-                            { value: '', label: i.id },
-                            ...importPackageNames(data, h.target).map((name) => ({
-                              value: name,
-                              label: name,
-                            })),
-                          ]}
-                          onChange={(name) =>
-                            setImportNames((old) => ({ ...old, [`${h.target}:${i.id}`]: name }))
-                          }
+                          onChange={(on) => togglePicks(pickable, on)}
                         />
                       )}
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        loading={working === `${h.target}:${i.id}`}
-                        disabled={busy || (i.filtered && !i.importable) || locked}
-                        onClick={() =>
-                          begin(
-                            importRequest(h.target, i.id, importNames[`${h.target}:${i.id}`]),
-                            `${h.target}:${i.id}`,
-                          )
-                        }
-                      >
-                        {t('plugins.importOne')}
-                      </Button>
+                      <span className="min-w-0 flex-1 truncate font-semibold">
+                        {pluginTargets[h.target]?.label ?? h.target}
+                      </span>
+                      {pickable.length > 0 && (
+                        <span className="shrink-0 text-xs text-ink-2">
+                          {t('hooks.importPickedOf', {
+                            picked: String(ticked),
+                            total: String(pickable.length),
+                          })}
+                        </span>
+                      )}
                     </div>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                      {h.installed.length === 0 && (
+                        <div className="ss-r !min-h-11">
+                          <span className="text-[13px] text-ink-3">
+                            {keyedText(t, h.errorKey, h.error, h.errorArgs) || t('plugins.absent')}
+                          </span>
+                        </div>
+                      )}
+                      {h.installed.length > 0 && importable.length === 0 && (
+                        <div className="ss-r !min-h-11">
+                          <span className="text-[13px] text-ink-3">{t('plugins.allManaged')}</span>
+                        </div>
+                      )}
+                      {importable.map((i) => (
+                        <div key={i.id} className="ss-r !min-h-11">
+                          {pickable.length > 0 && (
+                            <Checkbox
+                              label={`${i.id} (${pluginTargets[h.target]?.label ?? h.target})`}
+                              hideLabel
+                              checked={picked.has(`${h.target}:${i.id}`)}
+                              disabled={busy || !pickable.includes(`${h.target}:${i.id}`)}
+                              onChange={(on) => togglePicks([`${h.target}:${i.id}`], on)}
+                            />
+                          )}
+                          <span
+                            className="min-w-0 flex-1 truncate font-mono text-[13px] font-semibold"
+                            title={i.id}
+                          >
+                            {i.id}
+                          </span>
+                          {i.enabledKnown !== false && !i.enabled && (
+                            <span className="ss-tag">{t('plugins.nativeDisabled')}</span>
+                          )}
+                          <span className="font-mono text-xs text-ink-3">{i.version}</span>
+                          {importPackageNames(data, h.target).length > 0 && (
+                            <Select
+                              ariaLabel={t('resources.col.name')}
+                              size="sm"
+                              disabled={busy}
+                              value={
+                                importRequest(h.target, i.id, importNames[`${h.target}:${i.id}`])
+                                  .name ?? ''
+                              }
+                              options={[
+                                { value: '', label: i.id },
+                                ...importPackageNames(data, h.target).map((name) => ({
+                                  value: name,
+                                  label: name,
+                                })),
+                              ]}
+                              onChange={(name) =>
+                                setImportNames((old) => ({ ...old, [`${h.target}:${i.id}`]: name }))
+                              }
+                            />
+                          )}
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={working === `${h.target}:${i.id}`}
+                            disabled={busy || (i.filtered && !i.importable) || locked}
+                            onClick={() => begin(importFor(h.target, i.id), `${h.target}:${i.id}`)}
+                          >
+                            {t('plugins.importOne')}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+          </section>
         </div>
-        <div className="df">
+        <div className="df !border-t-0 !bg-transparent">
           {/* The page's alert sits behind this dialog. */}
           {failure && (
             <span role="alert" className="mr-auto min-w-0 text-[13px] text-bad">
               {failure}
+            </span>
+          )}
+          {importHosts.some(({ h }) => nativeShareTarget(data?.targetDefinitions, h.target)) && (
+            <span className={failure ? undefined : 'mr-auto'}>
+              <Checkbox
+                label={t('plugins.shareNative')}
+                checked={shareNative}
+                disabled={busy}
+                onChange={setShareNative}
+              />
             </span>
           )}
           <Button variant="ghost" disabled={busy} onClick={() => setImporting(false)}>

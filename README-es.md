@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Última versión**: v0.37.1 — `skillshare plugin prune --target omp` elimina los marketplaces y la caché de Oh My Pi que dejaron actualizaciones anteriores y que ya nada usa, y una actualización de OMP ahora descarga la nueva versión antes de quitar la anterior, así que si la descarga falla el plugin sigue instalado. `update` omite un repo rastreado que tiene otra rama activa distinta de la que registra en lugar de fusionarla, `plugin enable` y `disable` fallan para un destino en el que el plugin no tiene vínculo, y las carpetas `__pycache__` de Python que dejan los scripts de un plugin ya no bloquean el sync. [Referencia de plugin →](https://skillshare.runkids.cc/docs/reference/commands/plugin) · [Todas las versiones →](https://github.com/runkids/skillshare/releases)
+> **Última versión**: v0.38.8 — Los plugins de Claude pueden seguir una rama de publicación del mismo repositorio de GitHub. Si un plugin de Codex declara hooks, Skillshare te recuerda revisarlos en `/hooks`. La auditoría muestra dónde se usa una dirección de metadatos marcada en el mismo archivo. También se añade compatibilidad con Crow. [Todas las versiones →](https://github.com/runkids/skillshare/releases)
 
 ## Por qué skillshare
 

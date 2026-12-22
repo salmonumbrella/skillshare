@@ -52,6 +52,8 @@ export XDG_CONFIG_HOME=~/my-config
 
 **優先順位:** `SKILLSHARE_CONFIG` > `XDG_CONFIG_HOME` > プラットフォームのデフォルト。
 
+OpenCode や Crush など一部の Target も、skills をこのディレクトリ配下に置きます。[`~/.config` 配下の Target](../targets/supported-targets.md#targets-under-config) を参照してください。
+
 :::note
 初期セットアップの後で `XDG_CONFIG_HOME` を設定した場合、既存の `~/.config/skillshare/` ディレクトリを
 手動で新しい場所に移動してください。
@@ -260,7 +262,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 
 ### SKILLSHARE_THEME
 
-CLI と TUI 出力のパレットで、`light`、`dark`、`auto` のいずれかです。`auto`、不明な値、または未設定の場合、skillshare はターミナルに背景色を問い合わせ、問い合わせができない場合や応答がない場合は `dark` を使います。使用中のテーマは [`doctor`](/docs/reference/commands/doctor) が表示します。
+CLI と TUI 出力のパレットで、`light`、`dark`、`auto` のいずれかです。`auto`、不明な値、または未設定の場合、skillshare はターミナルに背景色を問い合わせ、応答を最大 300 ミリ秒待ちます。応答がない場合は、`COLORFGBG` が設定されていればそこから背景色を読み取り、なければ `dark` を使います。`light` または `dark` を設定した場合は問い合わせません。使用中のテーマは [`doctor`](/docs/reference/commands/doctor) が表示します。
 
 ```bash
 export SKILLSHARE_THEME=light
@@ -278,7 +280,7 @@ NO_COLOR=1 skillshare status
 
 ### CI / TERM
 
-Windows 以外では、stdin と stdout がどちらもターミナルで、`CI` が設定されておらず、`TERM` が空でも `dumb` でもない場合にだけ、skillshare はターミナルに背景色を問い合わせます。それ以外で `SKILLSHARE_THEME` がなければ `dark` パレットを使います。
+Windows 以外では、stdin と stdout がどちらもターミナルで、`CI` が設定されておらず、`TERM` が空でも `dumb` でもない場合にだけ、skillshare はターミナルに背景色を問い合わせます。それ以外で `SKILLSHARE_THEME` がなければ `dark` パレットを使います。screen や tmux の中（`TERM` が `screen` または `tmux` で始まる場合）では問い合わせず、`COLORFGBG` だけを読みます。
 
 ---
 
@@ -547,6 +549,28 @@ $env:SKILLSHARE_OPENCODE_CLI = "C:\Tools\opencode.exe"
 
 ---
 
+## HTTPS アーカイブ {#archive-limits}
+
+[HTTPS アーカイブ URL からインストールした Skill](/docs/reference/commands/install#https-zip-archives) の上限です。それぞれ正の整数を指定します。それ以外の値ではデフォルトのままになり、`1099511627776`（1 TiB）を超える値はその値として扱います。デフォルトは Vercel の `skills` CLI と同じです。
+
+### SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES
+
+ダウンロードするアーカイブの最大サイズ（バイト）です。デフォルトは `10485760`（10 MiB）です。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES
+
+展開したファイルの合計サイズの上限（バイト）です。デフォルトは `26214400`（25 MiB）です。
+
+### SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES
+
+アーカイブに含められるエントリ数の上限です。デフォルトは `1000` です。
+
+```bash
+SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES=52428800 skillshare install https://host/large-pack.zip
+```
+
+---
+
 ## Git SSL / TLS {#git-ssl--tls}
 
 これらの標準的な Git 環境変数は、すべての git 操作にそのまま渡されます。自己署名証明書や内部 CA を
@@ -616,9 +640,12 @@ skillshare が同期先とするツール側の変数です。各ツールのド
 | `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` などの Agent ホーム | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Grok, Copilot など | 変数が指すホームに、その Agent のグローバルな MCP ファイルと hook ファイルを書き込みます。一覧は[ネイティブの書き込み先](/docs/reference/commands/mcp#native-destinations)を参照。Claude Code、Codex、OpenCode、Pi、Oh My Pi では、変数の値が宣言済みの [account の `config_dir`](/docs/reference/targets/configuration#agent-config-dir) と一致する場合、通常の target は既定のホームのままになります |
 | `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | グローバルな [plugin](/docs/reference/commands/plugin) 同期は絶対パスの `OPENCODE_CONFIG` を尊重します。プロジェクトの plugin 同期は `OPENCODE_CONFIG` または `OPENCODE_CONFIG_DIR` が設定されていると拒否し、`OPENCODE_CONFIG_CONTENT` が設定されていると、どの plugin 同期も拒否します。[Hooks](/docs/reference/commands/hooks) は、`OPENCODE_CONFIG` または `OPENCODE_CONFIG_CONTENT` が設定されている間、OpenCode の登録管理を拒否します |
 | `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare は、OpenCode がスキップするフォルダ（`~/.claude/skills` や `.claude/skills` など）を、OpenCode が読み込むフォルダとして数えなくなります。[`doctor`](/docs/reference/commands/doctor) がこれらを報告します |
+| `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) は、この絶対パスのフォルダにある Pi のセッションログからも Skill のロードを数えます |
 | `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR` と同様に、OMP の [plugin 管理](/docs/reference/commands/plugin)をブロックします |
 | `PI_CONFIG_FILES` | Oh My Pi | 設定のオーバーレイで変わりうるため、有効な OMP 拡張機能を不明として報告します |
+| `XDG_DATA_HOME` | Muse Code | Muse はインストールした plugin を `$XDG_DATA_HOME/muse` の下に保存します。Skillshare は、そこにインストールした [plugin](/docs/reference/commands/plugin) をそのフォルダに紐付けるため、この変数が変わると、元に戻すまでそれらをブロックします。Muse アカウントの [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) は、そのアカウントに対してのみ `XDG_DATA_HOME` として設定されます。この変数がアカウントのストアを指している間は、通常の `muse` Target がブロックされます |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target のホームで、`~/.config/herdr-app` の代わりに使われます |
+| `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | グローバルな skills、agents、指示ファイル、および Goose の MCP `config.yaml` は、ツールが読み込む場所に置かれます。[各ツール独自のフォルダ変数](/docs/reference/targets/supported-targets#tool-folder-variables)を参照 |
 | `CLAW_CONFIG_HOME` | Claw Code | グローバルな skills は `<CLAW_CONFIG_HOME>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
 | `DSH_HOME` | DeepSeek Harness | グローバルな skills は `<DSH_HOME>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
 | `GLAB_CONFIG_DIR` | GitLab Duo | グローバルな skills は `<GLAB_CONFIG_DIR>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
@@ -690,6 +717,9 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `SKILLSHARE_GIT_TOKEN` | 汎用 git clone 認証（フォールバック） | なし |
 | `SKILLSHARE_CODEX_CLI` | このマシンで plugin コマンドが使う Codex CLI | `PATH` 上の `codex`、次に既知のインストール場所 |
 | `SKILLSHARE_OPENCODE_CLI` | このマシンで plugin コマンドと hooks が使う OpenCode CLI | `PATH` 上の `opencode`、次に OpenCode Desktop |
+| `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | ダウンロードする HTTPS アーカイブの最大サイズ（バイト） | `10485760`（10 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS アーカイブの展開後の最大サイズ（バイト） | `26214400`（25 MiB） |
+| `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS アーカイブのエントリ数の上限 | `1000` |
 | `GIT_SSL_CAINFO` | カスタム CA 証明書バンドルのパス | システムデフォルト |
 | `GIT_SSL_NO_VERIFY` | SSL 証明書の検証を無効化する | `false` |
 | `GIT_SSH_COMMAND` | git が使う SSH コマンド | git のデフォルト。`init --remote` の確認ではバッチモード |

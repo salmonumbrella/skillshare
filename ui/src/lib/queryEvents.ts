@@ -71,12 +71,17 @@ const events = {
     ),
 
   // Targets, projects and sync
-  targetsChanged: () => keys(...targets, k.instructions.all),
-  synced: () => keys(k.targets.all, k.overview, k.diff()),
-  syncRan: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll),
-  projectSynced: () => keys(...targets, k.mcp, k.hooks, k.logAll),
-  projectChanged: () => keys(...targets, k.mcp, k.hooks),
-  projectAdded: () => keys(...targets, k.mcp, k.hooks),
+  // Filters and skills on or off change what a target lists, which the listing usage counts.
+  targetsChanged: () => keys(...targets, k.instructions.all, k.analyze),
+  // A sync changes what each target lists and writes or removes the Agents' listing settings.
+  synced: () => keys(k.targets.all, k.overview, k.diff(), k.analyze),
+  // The listing budget moves the limit the Context page compares against.
+  listingBudgetChanged: () => keys(...targets, k.instructions.all, k.analyze),
+  syncRan: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll, k.analyze),
+  projectSynced: () =>
+    keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks, k.logAll, k.analyze),
+  projectChanged: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks),
+  projectAdded: () => keys(...targets, k.extrasDiff(), k.extras, k.mcp, k.hooks),
   targetFilesChanged: (target: string) => keys(k.targetFiles.list(target)),
   // Only the list: the removed file's content query is still mounted and would fetch again.
   targetFileRemoved: (target: string): InvalidateQueryFilters[] => [
@@ -113,9 +118,13 @@ const events = {
 
   // Extras, instructions and memory
   extrasChanged: () => keys(k.extras, k.extrasDiff(), k.config, k.overview, k.memory.all),
+  // A project's extras also count in the project list and in its health.
+  projectExtrasChanged: () => keys(k.extras, k.extrasDiff(), k.projects, k.config, k.overview),
   instructionsChanged: () =>
     keys(k.instructions.all, k.extras, k.extrasDiff(), k.config, k.memory.all),
-  managedFilesChanged: () => keys(k.fileBackups.all, k.instructions.all, k.memory.all),
+  // Restoring a version can rewrite a skill or agent file, too.
+  managedFilesChanged: () =>
+    keys(k.fileBackups.all, k.instructions.all, k.memory.all, k.skills.all, k.skills.files),
   memoryNotesChanged: () => keys(k.memory.all, k.extras, k.fileBackups.all),
   memoryRefreshed: () => keys(k.memory.all),
 

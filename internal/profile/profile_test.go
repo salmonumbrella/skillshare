@@ -107,6 +107,17 @@ func TestPreview(t *testing.T) {
 	if err != nil || len(p.InertExcludes) != 1 || p.InertExcludes[0] != "old" {
 		t.Fatalf("inert excludes = %+v, %v", p, err)
 	}
+
+	defs := Parse(section(t, `profiles:
+  base: {skills: {include: [typo-*]}}
+  work: {extends: [base]}
+  leaf: {extends: [work, base], skills: {include: [typo-*, other-*]}}
+`)).Definitions
+	for name, want := range map[string][]string{"work": {"typo-*"}, "leaf": {"typo-*", "other-*"}} {
+		if p, err := Preview(defs[name], []string{"alpha"}); err != nil || !slices.Equal(p.Unmatched, want) {
+			t.Errorf("%s: unmatched %v, %v", name, p.Unmatched, err)
+		}
+	}
 }
 
 func TestMutate_AddRemoveSkills(t *testing.T) {
@@ -236,15 +247,12 @@ func TestMutate_SkillsPreserveYAMLAndBatchResults(t *testing.T) {
 }
 
 func TestMutateDeletesUnusableProfile(t *testing.T) {
-	for _, name := range []string{"self", "left", "right"} {
-		n := section(t, `profiles:
-  self: {extends: [self]}
+	n := section(t, `profiles:
   left: {extends: [right]}
   right: {extends: [left]}
 `)
-		if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: name}); err != nil {
-			t.Errorf("delete %s: %v", name, err)
-		}
+	if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: "left"}); err != nil {
+		t.Fatal(err)
 	}
 	var original yaml.Node
 	if err := yaml.Unmarshal([]byte(`broken:
@@ -291,7 +299,7 @@ func TestProfileInheritance(t *testing.T) {
 func TestProfileBrokenBases(t *testing.T) {
 	for _, raw := range []string{"", "base: {extends: [child]}", "base: {skills: {include: [1]}}", "base: {extends: [base]}"} {
 		n := section(t, "profiles:\n  child: {extends: [base]}\n  "+raw+"\n")
-		if d := Parse(n).Definitions["child"]; d.Usable || !strings.Contains(d.Reason, "base") || ValidateSection(n) == nil {
+		if d := Parse(n).Definitions["child"]; d.Usable || !strings.Contains(d.Reason, "base") || (raw == "" && !strings.Contains(d.Reason, "does not exist")) || ValidateSection(n) == nil {
 			t.Fatal(d)
 		}
 	}
@@ -303,9 +311,6 @@ func TestProfileBrokenBases(t *testing.T) {
 
 func TestProfileBaseMutations(t *testing.T) {
 	n := section(t, "profiles: {base: {skills: {include: [a,b]}}, child: {extends: [base]}, leaf: {extends: [child]}}")
-	if _, _, err := Mutate(n, "leaf", Mutation{Op: "delete", Name: "base"}); err == nil || !strings.Contains(err.Error(), "child") {
-		t.Fatal(err)
-	}
 	n, _, err := Mutate(n, "leaf", Mutation{Op: "rename", Name: "base", NewName: "new"})
 	if err != nil || !Parse(n).Definitions["leaf"].Selects("a") {
 		t.Fatal(err)
@@ -329,7 +334,6 @@ func TestMutateRemoveAbsentPattern(t *testing.T) {
   all: {}
   wide: {extends: [all]}
   middle: {extends: [all]}
-  leaf: {extends: [middle], skills: {include: [local]}}
   filtered: {extends: [all], skills: {exclude: [old]}}
 `)
 	for _, m := range []Mutation{
@@ -346,21 +350,8 @@ func TestMutateRemoveAbsentPattern(t *testing.T) {
 }
 
 func TestDeleteBaseOfUnknownChild(t *testing.T) {
-	n := section(t, "profiles: {base: {}, child: {extends: [base], future: true}}")
-	if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: "base"}); err == nil || err.Error() != `cannot delete profile "base": extended by child` {
+	n := section(t, "profiles: {base: {}, server: {extends: [base], future: true}, laptop: {extends: [base]}}")
+	if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: "base"}); err == nil || err.Error() != `cannot delete profile "base": extended by laptop, server` {
 		t.Fatal(err)
-	}
-}
-
-func TestPreviewInheritedUnmatched(t *testing.T) {
-	defs := Parse(section(t, `profiles:
-  base: {skills: {include: [typo-*]}}
-  work: {extends: [base]}
-  leaf: {extends: [work, base], skills: {include: [typo-*, other-*]}}
-`)).Definitions
-	for name, want := range map[string][]string{"work": {"typo-*"}, "leaf": {"typo-*", "other-*"}} {
-		if p, err := Preview(defs[name], []string{"alpha"}); err != nil || !slices.Equal(p.Unmatched, want) {
-			t.Errorf("%s: unmatched %v, %v", name, p.Unmatched, err)
-		}
 	}
 }

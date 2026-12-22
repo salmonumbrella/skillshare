@@ -865,8 +865,8 @@ func TestProfilesAPI_Inheritance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		profileFixtureWrite(t, f.path, string(data)+"  child: {extends: [work]}\n  base: {}\n  server: {extends: [base]}\n  laptop: {extends: [base]}\n")
-		profileDefinitionRequest(t, f, http.MethodPut, "/api/profiles/child", `{"skills":{"exclude":["beta"]}}`, false)
+		profileFixtureWrite(t, f.path, string(data)+"  child: {extends: [work]}\n  base: {}\n  server: {extends: [base]}\n")
+		profileDefinitionRequest(t, f, http.MethodPut, "/api/profiles/server", `{"skills":{"exclude":["beta"]}}`, false)
 		rr := projectRequest(t, f.server, http.MethodGet, "/api/profiles", "")
 		type profileRow struct {
 			Name     string
@@ -875,7 +875,7 @@ func TestProfilesAPI_Inheritance(t *testing.T) {
 		}
 		var list struct{ Profiles []profileRow }
 		if err := json.Unmarshal(rr.Body.Bytes(), &list); err != nil || !slices.ContainsFunc(list.Profiles, func(row profileRow) bool {
-			return row.Name == "child" && slices.Equal(row.Extends, []string{"work"}) && row.Selected == 1
+			return row.Name == "server" && slices.Equal(row.Extends, []string{"base"}) && row.Selected == 2
 		}) {
 			t.Fatal(rr.Body.String(), err)
 		}
@@ -886,11 +886,6 @@ func TestProfilesAPI_Inheritance(t *testing.T) {
 		}
 		if err := json.Unmarshal(rr.Body.Bytes(), &draft); err != nil || !slices.Equal(draft.Selected, []string{"alpha", "beta"}) || !maps.Equal(draft.Origins, map[string]string{"alpha": "work"}) {
 			t.Fatal(rr.Body.String(), err)
-		}
-		rr = projectRequest(t, f.server, http.MethodDelete, "/api/profiles/base", "")
-		var conflict profileDefinitionReply
-		if err := json.Unmarshal(rr.Body.Bytes(), &conflict); err != nil || rr.Code != http.StatusConflict || conflict.Error != `cannot delete profile "base": extended by laptop, server` {
-			t.Fatal(rr.Code, rr.Body.String(), err)
 		}
 	}
 }

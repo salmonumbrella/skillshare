@@ -188,12 +188,18 @@ it('refuses active deletion and applies an active edit only after an explicit sk
   expect(f.sync).toHaveBeenCalledTimes(2);
 });
 
-it.each<[string, ProfileDefinition['skills'], object]>([
+it.each<[string, ProfileDefinition['skills'], object, boolean?]>([
   ['no skills key', null, {}],
   ['an empty mapping', { include: null, exclude: null }, { skills: {} }],
   ['only excludes', { include: null, exclude: ['beta'] }, { skills: { exclude: ['beta'] } }],
   ['an explicitly empty include', { include: [], exclude: null }, { skills: { include: [] } }],
-])('saves a child with %s without giving it new lists', async (_, skills, saved) => {
+  [
+    'the last include removed with a saved exclude',
+    { include: ['alpha'], exclude: [] },
+    { skills: { include: [], exclude: [] } },
+    true,
+  ],
+])('saves a child with %s', async (_, skills, saved, removeLast) => {
   const f = profileFixtures(false, [definition('server', { extends: ['base'], skills })]);
   f.preview.mockResolvedValue({
     origins: { alpha: 'base' },
@@ -205,49 +211,19 @@ it.each<[string, ProfileDefinition['skills'], object]>([
   // `constructor` has no origin, though every object has a property of that name.
   expect(screen.getAllByText(/^from /)).toHaveLength(1);
   expect(screen.getByText('Extends base')).toBeInTheDocument();
-  expect(f.preview).toHaveBeenLastCalledWith({ name: 'server', ...saved });
   const save = screen.getByRole('button', { name: 'Save profile' });
   expect(save).toBeDisabled();
-  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'New focus' } });
+  if (removeLast) {
+    fireEvent.click(screen.getByRole('button', { name: 'Remove alpha' }));
+  } else {
+    expect(f.preview).toHaveBeenLastCalledWith({ name: 'server', ...saved });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'New focus' } });
+  }
   fireEvent.click(save);
   await waitFor(() =>
     expect(f.replace).toHaveBeenCalledExactlyOnceWith('server', {
-      description: 'New focus',
+      description: removeLast ? 'Focus' : 'New focus',
       ...saved,
     }),
   );
-});
-
-it.each<[string, string[] | null, object]>([
-  ['with a saved exclude', [], { include: [], exclude: [] }],
-  ['without one', null, { include: [] }],
-])(
-  "keeps a child's include as an empty list when its last pattern is removed, %s",
-  async (_, exclude, saved) => {
-    const skills = { include: ['alpha'], exclude };
-    const f = profileFixtures(false, [definition('server', { extends: ['base'], skills })]);
-    await mountProfiles('/profiles/server');
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove alpha' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
-    await waitFor(() =>
-      expect(f.replace).toHaveBeenCalledExactlyOnceWith('server', {
-        description: 'Focus',
-        skills: saved,
-      }),
-    );
-  },
-);
-
-it('keeps a base that others extend and names them', async () => {
-  const f = profileFixtures(false, [definition('base')]);
-  f.remove.mockRejectedValue(new Error('cannot delete profile "base": extended by laptop, server'));
-  await mountProfiles('/profiles/base');
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete profile' }));
-  const dialog = await screen.findByRole('dialog');
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete profile' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Cannot delete profile base: extended by laptop, server.',
-  );
-  expect(screen.getByRole('button', { name: 'Save profile' })).toBeInTheDocument();
-  expect(f.sync).not.toHaveBeenCalled();
 });

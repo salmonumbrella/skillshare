@@ -341,7 +341,9 @@ Skill）が独自の `.git` を持っている。Git はこれを **空のサブ
 git -C "<git-root>" rm -r -f --cached --ignore-unmatch -- "<dir>"
 mv "<git-root>/<dir>/.git" "<a path outside the git root>"
 ```
-または Web UI の Git Sync ページでワンクリック無効化を使ってください。skillshare は、
+または、`git_root: root` の場合に限り、Web UI の Git Sync ページでワンクリック無効化を使えます。
+Git がそのディレクトリを無視してもいる場合、この後もファイルはリポジトリに入らないため、
+アップロードするには再試行の前に無視ルールを削除してください。skillshare は、
 （マシン固有のパスを保持しているため）`config.yaml` を root スコープのリポジトリから自動的に
 除外します。
 

@@ -692,6 +692,7 @@
   "gitSync.scope.hint": "Le dossier versionné. root garde skills, agents et extras dans un seul dépôt.",
   "gitSync.nested.title": "Dépôts imbriqués : action requise",
   "gitSync.nested.hint": "{dirs} ont leur propre .git et seraient envoyés comme sous-modules vides. Désactiver le renomme en .git.disabled, c'est réversible.",
+  "gitSync.nested.manualHint": "{dirs} ont leur propre .git et seraient envoyés comme sous-modules vides. Exécutez skillshare push dans un terminal pour voir les étapes de correction.",
   "gitSync.nested.disableButton": "Désactiver le .git imbriqué",
   "gitSync.nested.disabled": "Dépôt imbriqué désactivé : {dirs}",
   "gitSync.nested.configTracked": "config.yaml contient des chemins propres à cette machine. Le prochain commit le retire du suivi ; le fichier reste sur le disque.",

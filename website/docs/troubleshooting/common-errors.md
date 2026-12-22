@@ -344,7 +344,7 @@ Use the full canonical recorded name with `_` (for example `devops/_team-skills`
 git -C "<git-root>" rm -r -f --cached --ignore-unmatch -- "<dir>"
 mv "<git-root>/<dir>/.git" "<a path outside the git root>"
 ```
-Or use the one-click disable on the web UI Git Sync page. skillshare also keeps `config.yaml` out of a root-scope repo automatically (it holds machine-specific paths).
+Or, with `git_root: root` only, use the one-click disable on the web UI Git Sync page. If Git also ignores the directory, its files stay out of the repository after this, so remove the ignore rule before retrying to upload them. skillshare also keeps `config.yaml` out of a root-scope repo automatically (it holds machine-specific paths).
 
 ### `Invalid git_root`
 

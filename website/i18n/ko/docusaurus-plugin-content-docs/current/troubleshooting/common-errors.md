@@ -313,7 +313,7 @@ skillshare uninstall _team-skills -g
 git -C "<git-root>" rm -r -f --cached --ignore-unmatch -- "<dir>"
 mv "<git-root>/<dir>/.git" "<a path outside the git root>"
 ```
-또는 웹 UI의 Git Sync 페이지에서 원클릭으로 비활성화하세요. skillshare는 또한 머신별 경로를 담고 있는 `config.yaml`을 root-scope repo에서 자동으로 제외합니다.
+또는 `git_root: root`인 경우에만 웹 UI의 Git Sync 페이지에서 원클릭으로 비활성화할 수 있습니다. Git이 해당 디렉터리를 무시하기도 한다면 이후에도 파일이 저장소에 포함되지 않으므로, 업로드하려면 다시 시도하기 전에 무시 규칙을 제거하세요. skillshare는 또한 머신별 경로를 담고 있는 `config.yaml`을 root-scope repo에서 자동으로 제외합니다.
 
 ### `Invalid git_root`
 

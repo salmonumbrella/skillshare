@@ -357,17 +357,21 @@ export default function GitSyncPage() {
             <FolderGit2 size={16} />
             <span className="flex-1">
               <b>{t('gitSync.nested.title')}.</b>{' '}
-              {t('gitSync.nested.hint', { dirs: nested.join(', ') })}
+              {t(scope === 'root' ? 'gitSync.nested.hint' : 'gitSync.nested.manualHint', {
+                dirs: nested.join(', '),
+              })}
             </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => absorb(nested)}
-              loading={busy === 'nested'}
-              disabled={writing}
-            >
-              {t('gitSync.nested.disableButton')}
-            </Button>
+            {scope === 'root' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => absorb(nested)}
+                loading={busy === 'nested'}
+                disabled={writing}
+              >
+                {t('gitSync.nested.disableButton')}
+              </Button>
+            )}
           </div>
         )}
         {status.configTracked && (

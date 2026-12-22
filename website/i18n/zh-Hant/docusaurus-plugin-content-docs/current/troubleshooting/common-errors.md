@@ -313,7 +313,7 @@ skillshare uninstall _team-skills -g
 git -C "<git-root>" rm -r -f --cached --ignore-unmatch -- "<dir>"
 mv "<git-root>/<dir>/.git" "<a path outside the git root>"
 ```
-或使用 Web UI 的 Git Sync 頁面上的一鍵停用功能。skillshare 也會自動讓 `config.yaml` 不進入 root-scope 儲存庫（因為它包含機器特有的路徑）。
+或者，僅在 `git_root: root` 時，可使用 Web UI 的 Git Sync 頁面上的一鍵停用功能。如果 Git 也忽略了該目錄，完成上述操作後其中的檔案仍不會進入儲存庫；若要上傳這些檔案，請先移除忽略規則再重試。skillshare 也會自動讓 `config.yaml` 不進入 root-scope 儲存庫（因為它包含機器特有的路徑）。
 
 ### `Invalid git_root`
 

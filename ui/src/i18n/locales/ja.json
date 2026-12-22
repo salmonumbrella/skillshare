@@ -692,6 +692,7 @@
   "gitSync.scope.hint": "バージョン管理するフォルダです。root は skills、agents、extras を 1 つのリポジトリにまとめます。",
   "gitSync.nested.title": "ネストしたリポジトリ: 対応が必要",
   "gitSync.nested.hint": "{dirs} には独自の .git があり、空のサブモジュールとしてアップロードされます。無効化すると .git.disabled に名前が変わり、元に戻せます。",
+  "gitSync.nested.manualHint": "{dirs} には独自の .git があり、空のサブモジュールとしてアップロードされます。ターミナルで skillshare push を実行すると、修正手順が表示されます。",
   "gitSync.nested.disableButton": "ネストした .git を無効化",
   "gitSync.nested.disabled": "ネストしたリポジトリを無効化しました: {dirs}",
   "gitSync.nested.configTracked": "config.yaml にはこのマシン専用のパスが入っています。次のコミットで追跡から外れますが、ファイルは残ります。",

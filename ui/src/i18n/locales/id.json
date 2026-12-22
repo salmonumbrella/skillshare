@@ -692,6 +692,7 @@
   "gitSync.scope.hint": "Folder yang diberi versi. root menyimpan skill, agent, dan extras dalam satu repo.",
   "gitSync.nested.title": "Repositori bersarang: perlu tindakan",
   "gitSync.nested.hint": "{dirs} punya .git sendiri sehingga akan diunggah sebagai submodule kosong. Menonaktifkan mengganti namanya menjadi .git.disabled dan bisa dibatalkan.",
+  "gitSync.nested.manualHint": "{dirs} punya .git sendiri sehingga akan diunggah sebagai submodule kosong. Jalankan skillshare push di terminal untuk melihat langkah perbaikannya.",
   "gitSync.nested.disableButton": "Nonaktifkan .git bersarang",
   "gitSync.nested.disabled": "Repositori bersarang dinonaktifkan: {dirs}",
   "gitSync.nested.configTracked": "config.yaml berisi path khusus mesin ini. Commit berikutnya menghapusnya dari pelacakan; filenya tetap di disk.",

@@ -266,6 +266,15 @@ describe('updates from another computer', () => {
   });
 });
 
+describe('nested repositories', () => {
+  it('shows the notice without the disable button outside root scope', async () => {
+    vi.mocked(api.gitStatus).mockResolvedValue({ ...status, nestedRepos: ['helper'] });
+    mount();
+    expect(await screen.findByText('Nested repositories: action needed.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Disable nested .git' })).toBeNull();
+  });
+});
+
 describe('discard changes', () => {
   it('requires confirmation, supports cancel, and refreshes after discarding', async () => {
     const client = mount();

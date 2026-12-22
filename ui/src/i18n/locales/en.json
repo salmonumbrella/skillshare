@@ -543,6 +543,7 @@
   "gitSync.scope.hint": "The folder that is versioned. root keeps skills, agents and extras in one repo.",
   "gitSync.nested.title": "Nested repositories: action needed",
   "gitSync.nested.hint": "{dirs} have their own .git, so they would upload as empty submodules. Disabling renames it to .git.disabled and can be undone.",
+  "gitSync.nested.manualHint": "{dirs} have their own .git, so they would upload as empty submodules. Run skillshare push in a terminal for the steps to fix it.",
   "gitSync.nested.disableButton": "Disable nested .git",
   "gitSync.nested.disabled": "Disabled nested repo: {dirs}",
   "gitSync.nested.configTracked": "config.yaml holds paths for this machine only. The next commit removes it from tracking; the file stays on disk.",

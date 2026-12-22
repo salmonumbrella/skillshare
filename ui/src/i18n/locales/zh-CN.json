@@ -715,6 +715,7 @@
   "gitSync.scope.hint": "要版本控制的文件夹。root 会把 skills、agents 和 extras 放在同一个仓库。",
   "gitSync.nested.title": "嵌套仓库:需要处理",
   "gitSync.nested.hint": "{dirs} 有自己的 .git，会被上传为空的子模块。停用会将其改名为 .git.disabled，可以还原。",
+  "gitSync.nested.manualHint": "{dirs} 有自己的 .git，会被上传为空的子模块。在终端运行 skillshare push 可查看修复步骤。",
   "gitSync.nested.disableButton": "停用 nested .git",
   "gitSync.nested.disabled": "已停用 nested repo:{dirs}",
   "gitSync.nested.configTracked": "config.yaml 只包含本机路径。下次提交会将其移出版本控制，文件仍保留在磁盘上。",

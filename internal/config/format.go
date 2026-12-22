@@ -103,6 +103,19 @@ func keepComments(m *yaml.Node, existing []byte) {
 	}
 	top.FootComment = joinComments(top.FootComment, old.FootComment)
 	l := &links{pairs: map[*yaml.Node]*yaml.Node{}}
+	// A raw profile rename changes just the key in place. Match it before
+	// copyComments treats its nested comments as orphans of a deletion.
+	if i, j := keyIndex(top, "profiles"), keyIndex(m, "profiles"); i >= 0 && j >= 0 {
+		oldProfiles, profiles := top.Content[i+1], m.Content[j+1]
+		if oldProfiles.Kind == yaml.MappingNode && profiles.Kind == yaml.MappingNode && len(oldProfiles.Content) == len(profiles.Content) {
+			for k := 0; k < len(profiles.Content); k += 2 {
+				from, to := oldProfiles.Content[k], profiles.Content[k]
+				if from.Value != to.Value && keyIndex(profiles, from.Value) < 0 && keyIndex(oldProfiles, to.Value) < 0 && sameValue(oldProfiles.Content[k+1], profiles.Content[k+1]) {
+					from.Value = to.Value
+				}
+			}
+		}
+	}
 	copyComments(top, m, l)
 	relinkAliases(m, l)
 	settleLineComments(m, false)

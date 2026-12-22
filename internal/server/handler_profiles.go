@@ -175,10 +175,12 @@ func (s *Server) handleMutateProfile(w http.ResponseWriter, r *http.Request) {
 		mutations = nil
 		if r.Method == http.MethodPost {
 			mutations = append(mutations, profile.Mutation{Op: "create", Name: name})
-		} else if name != previous {
+		} else if len(body.Name) > 0 {
 			mutations = append(mutations, profile.Mutation{Op: "rename", Name: previous, NewName: name})
 		}
-		mutations = append(mutations, profile.Mutation{Op: "replace", Name: name, Description: body.Description, Replacement: skills})
+		if len(mutations) == 0 || body.Description != nil || skills != nil {
+			mutations = append(mutations, profile.Mutation{Op: "replace", Name: name, Description: body.Description, Replacement: skills})
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

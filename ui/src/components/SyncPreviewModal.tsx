@@ -73,7 +73,7 @@ export default function SyncPreviewModal({
         !res.profile?.pending &&
         !res.failed?.length &&
         !res.folder_conflicts?.length &&
-        !res.path_overlap;
+        !res.path_overlaps?.length;
       setSynced(complete);
       if (complete) onComplete?.(res);
       void invalidate(queryClient, 'synced');

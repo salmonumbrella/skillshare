@@ -490,6 +490,7 @@ func TestProfilesAPI_PutPreservesSkillsPresence(t *testing.T) {
 			{"all", `{"description":"Updated"}`, true, false},
 			{"work", `{"description":"Updated"}`, false, true},
 			{"all", `{"skills":{"include":[]}}`, false, false},
+			{"child", `{"skills":{"include":[]}}`, false, false},
 			{"work", `{"skills":{}}`, false, false},
 			{"work", `{"skills":null}`, false, false},
 		} {
@@ -499,7 +500,7 @@ func TestProfilesAPI_PutPreservesSkillsPresence(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				profileFixtureWrite(t, f.path, strings.Replace(string(raw), "  broken:\n    future: true", "  broken: # keep sibling\n    future: true # unknown retained", 1))
+				profileFixtureWrite(t, f.path, strings.Replace(string(raw), "  broken:\n    future: true", "  child: {extends: [all], skills: {include: [alpha]}}\n  broken: # keep sibling\n    future: true # unknown retained", 1))
 				out := profileDefinitionRequest(t, f, http.MethodPut, "/api/profiles/"+tc.name, tc.body, false)
 				v, err := profileapply.Load(f.scope)
 				if err != nil || !*out.Changed || *out.NeedsSync {

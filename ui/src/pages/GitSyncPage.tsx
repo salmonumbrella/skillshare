@@ -353,7 +353,7 @@ export default function GitSyncPage() {
           </div>
         )}
         {nested.length > 0 && (
-          <div className="ss-note warn !items-center">
+          <div className={`ss-note warn${scope === 'root' ? ' !items-center' : ''}`}>
             <FolderGit2 size={16} />
             <span className="flex-1">
               <b>{t('gitSync.nested.title')}.</b>{' '}

@@ -692,7 +692,7 @@
   "gitSync.scope.hint": "A pasta versionada. root mantém skills, agents e extras em um só repositório.",
   "gitSync.nested.title": "Repositórios aninhados: ação necessária",
   "gitSync.nested.hint": "{dirs} têm seu próprio .git e seriam enviados como submódulos vazios. Desativar renomeia para .git.disabled e pode ser desfeito.",
-  "gitSync.nested.manualHint": "{dirs} têm seu próprio .git e seriam enviados como submódulos vazios. Execute skillshare push em um terminal para ver as etapas de correção.",
+  "gitSync.nested.manualHint": "Pastas com .git seriam enviadas como submódulos vazios: {dirs}. Execute skillshare push em um terminal para ver as etapas de correção.",
   "gitSync.nested.disableButton": "Desativar .git aninhado",
   "gitSync.nested.disabled": "Repositório aninhado desativado: {dirs}",
   "gitSync.nested.configTracked": "config.yaml guarda caminhos só desta máquina. O próximo commit tira o arquivo do versionamento; ele continua no disco.",

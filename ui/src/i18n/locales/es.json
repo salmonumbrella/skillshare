@@ -692,7 +692,7 @@
   "gitSync.scope.hint": "La carpeta que se versiona. root guarda skills, agents y extras en un solo repo.",
   "gitSync.nested.title": "Repositorios anidados: acción necesaria",
   "gitSync.nested.hint": "{dirs} tienen su propio .git, así que se subirían como submódulos vacíos. Desactivarlo lo renombra a .git.disabled y se puede deshacer.",
-  "gitSync.nested.manualHint": "{dirs} tienen su propio .git, así que se subirían como submódulos vacíos. Ejecuta skillshare push en una terminal para ver los pasos para corregirlo.",
+  "gitSync.nested.manualHint": "Las carpetas con .git propio se subirían como submódulos vacíos: {dirs}. Ejecuta skillshare push en una terminal para ver los pasos para corregirlo.",
   "gitSync.nested.disableButton": "Desactivar .git anidado",
   "gitSync.nested.disabled": "Repositorio anidado desactivado: {dirs}",
   "gitSync.nested.configTracked": "config.yaml contiene rutas solo de esta máquina. El próximo commit la saca del seguimiento; el archivo se queda en disco.",

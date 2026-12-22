@@ -715,7 +715,7 @@
   "gitSync.scope.hint": "要版本控制的資料夾。root 會把 skills、agents 和 extras 放在同一個儲存庫。",
   "gitSync.nested.title": "巢狀儲存庫:需要處理",
   "gitSync.nested.hint": "{dirs} 有自己的 .git，會被上傳成空的子模組。停用會將其改名為 .git.disabled，可以還原。",
-  "gitSync.nested.manualHint": "{dirs} 有自己的 .git，會被上傳成空的子模組。在終端機執行 skillshare push 可查看修復步驟。",
+  "gitSync.nested.manualHint": "含 .git 的資料夾會被上傳成空子模組：{dirs}。在終端機執行 skillshare push 可查看修復步驟。",
   "gitSync.nested.disableButton": "停用 nested .git",
   "gitSync.nested.disabled": "已停用 nested repo:{dirs}",
   "gitSync.nested.configTracked": "config.yaml 只包含這台電腦的路徑。下次 Commit 會將它移出版本控制，檔案仍保留在磁碟上。",

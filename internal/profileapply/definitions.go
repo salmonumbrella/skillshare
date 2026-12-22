@@ -43,6 +43,7 @@ func Mutate(ctx context.Context, scope Scope, mutations ...profile.Mutation) (pr
 		}
 		node = next
 		total.Active = change.Active
+		total.Skills = append(total.Skills, change.Skills...)
 		total.Changed = total.Changed || change.Changed
 		total.NeedsSync = total.NeedsSync || change.NeedsSync
 	}

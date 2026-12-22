@@ -447,6 +447,10 @@ func (s *Server) shouldAutoReloadConfig(path string) bool {
 	if path == "/api/health" || path == "/api/update-settings" {
 		return false
 	}
+	// Profile handlers load their own view without persisting legacy migrations.
+	if path == "/api/profiles" || strings.HasPrefix(path, "/api/profiles/") {
+		return false
+	}
 	// Project handlers reload without persisting legacy migrations, after taking
 	// the shared project lock for mutations.
 	if path == "/api/projects" || strings.HasPrefix(path, "/api/projects/") {

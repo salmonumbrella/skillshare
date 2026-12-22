@@ -1383,5 +1383,5 @@ func (s *Service) addBindingCommand(pack packageDeclaration, name, target string
 
 // keepImported identifies bindings which cannot be installed again from a recipe.
 func keepImported(agent, source string) bool {
-	return source == "" && (agent == "antigravity" || agent == "cursor")
+	return source == "" && (commandTarget(agent) || agent == "omp" || agent == "antigravity" || agent == "cursor")
 }

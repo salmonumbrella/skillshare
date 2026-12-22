@@ -493,3 +493,35 @@ hooks:
 		}
 	}
 }
+
+func TestProfilePluginSwitchHints(t *testing.T) {
+	f := newProfileFixture(t, false, "copy")
+	raw, err := os.ReadFile(f.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.sb.WriteConfig(string(raw) + `  work: {plugins: {include: [one]}}
+plugins:
+  packages:
+    one: {bindings: {cursor: {id: one}}}
+    two: {bindings: {cursor: {id: two}}}
+`)
+	show := f.run("profile", "show", "work")
+	show.AssertSuccess(t)
+	show.AssertOutputContains(t, "two/cursor has no source and cannot be left out")
+	if strings.Contains(show.Stdout+show.Stderr, "one/cursor has no source") {
+		t.Error("warned about selected plugin")
+	}
+	use := f.run("profile", "use", "work", "--no-sync")
+	use.AssertSuccess(t)
+	use.AssertOutputContains(t, "skillshare sync --all --plugins")
+
+	f.run("profile", "use", "work").AssertSuccess(t)
+	f.run("profile", "use", "work", "--no-sync").AssertSuccess(t)
+	if err := os.WriteFile(filepath.Join(f.target, "alpha", "SKILL.md"), []byte("authored edit"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	partial := f.run("profile", "use", "b")
+	partial.AssertFailure(t)
+	partial.AssertOutputContains(t, "skillshare sync --all --plugins")
+}

@@ -80,7 +80,7 @@ func TestMCPListNamesServersWithoutTargets(t *testing.T) {
 	}
 	plan := &mcp.Plan{Changes: []mcp.Change{{Name: "leaving", Target: "claude", Action: "remove"}}}
 	got := mcpServersWithoutTargets(source, plan)
-	if len(got) != 2 || got[0] != [2]string{"parked", "no targets"} || got[1] != [2]string{"local", "no targets (/repo)"} {
+	if len(got) != 3 || got[0] != [2]string{"inherits", "not synced"} || got[1] != [2]string{"parked", "no targets"} || got[2] != [2]string{"local", "no targets (/repo)"} {
 		t.Fatalf("%v", got)
 	}
 }

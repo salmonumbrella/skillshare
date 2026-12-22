@@ -337,8 +337,11 @@ func mcpServersWithoutTargets(source *mcp.Source, p *mcp.Plan) [][2]string {
 	add := func(root string, servers map[string]mcp.Server) {
 		for _, name := range slices.Sorted(maps.Keys(servers)) {
 			// A shared server has its own row, which names the projects that use it.
-			if server := servers[name]; server.Targets != nil && len(server.Targets) == 0 && !server.Shared() && !planned[root+"\x00"+name] {
-				note := "no targets"
+			if server := servers[name]; !server.Shared() && !planned[root+"\x00"+name] {
+				note := "not synced"
+				if server.Targets != nil && len(server.Targets) == 0 {
+					note = "no targets"
+				}
 				if root != "" {
 					note += " (" + root + ")"
 				}

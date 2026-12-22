@@ -106,21 +106,12 @@ func ProfileConfigured(configPath string, profilesPresent bool) (bool, error) {
 
 func init() {
 	profile.Lookup = func(path, kind string) (func(string) bool, error) {
-		statePath, _, err := ProfilePaths(path)
-		if err != nil {
-			return nil, err
-		}
-		state, err := profile.ReadState(statePath)
 		var doc struct {
 			Profiles yaml.Node `yaml:"profiles"`
 		}
-		if err == nil && state.Active != "" {
-			var data []byte
-			data, err = os.ReadFile(path)
-			if err == nil {
-				err = yaml.Unmarshal(data, &doc)
-			}
-		}
-		return profile.Resolve(profile.Parse(&doc.Profiles), state, path, err).Filter(kind)
+		data, _ := os.ReadFile(path)
+		_ = yaml.Unmarshal(data, &doc)
+		selector, _ := resolveProfile(profile.Parse(&doc.Profiles), path)
+		return selector.Filter(kind)
 	}
 }

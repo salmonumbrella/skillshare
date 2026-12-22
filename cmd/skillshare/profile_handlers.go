@@ -112,7 +112,11 @@ func profileUse(scope profileapply.Scope, o profileOptions) error {
 	if err == nil && !o.dryRun && out.NextSync != "" {
 		ui.Next(out.NextSync, "apply the profile switch")
 	} else if o.noSync || out.Selection.Pending {
-		ui.Next("skillshare sync", "apply the pending profile switch")
+		next := out.NextSync
+		if next == "" {
+			next = "skillshare sync"
+		}
+		ui.Next(next, "apply the pending profile switch")
 	}
 	return err
 }
@@ -231,6 +235,10 @@ func profileRead(scope profileapply.Scope, o profileOptions) error {
 					ui.Note("Unmatched include: " + pattern)
 				}
 				for _, binding := range p.Retained {
+					name, _, _ := strings.Cut(binding, "/")
+					if slices.Contains(p.Selected, name) {
+						continue
+					}
 					ui.Note(binding + " has no source and cannot be left out")
 				}
 			}

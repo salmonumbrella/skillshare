@@ -171,16 +171,12 @@ func ownConfig(root string) bool {
 
 // render builds every native output the source asks for. A global source's projects
 // land in the same plan, so one revision and one owner cover every root.
-func (s *Service) render(source *Source) (*desired, error) {
+func (s *Service) render(source *Source, selected func(string) bool) (*desired, error) {
 	d := &desired{elements: map[string][]wantElement{}, targets: map[string]string{}, roots: map[string]string{}, files: map[string]wantFile{}}
 	if s.ProjectRoot != "" && len(source.Projects) > 0 {
 		return nil, fmt.Errorf("hooks.projects belongs in the global config")
 	}
 	entries := source.Entries
-	selected, err := profile.Lookup(source.ConfigPath, "hooks")
-	if err != nil {
-		return nil, err
-	}
 	if selected != nil {
 		entries = maps.Clone(entries)
 		maps.DeleteFunc(entries, func(name string, _ Entry) bool { return !selected(name) })
@@ -547,7 +543,11 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 	}
 	// A hook the draft stops managing already plans as the user's own.
 	source.forget(state)
-	d, err := s.render(source)
+	selected, err := profile.Lookup(source.ConfigPath, "hooks")
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.render(source, selected)
 	if err != nil {
 		return nil, err
 	}

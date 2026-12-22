@@ -493,12 +493,10 @@ func (s *Service) MutateBatch(mutations []Mutation, revision string, sync bool) 
 	}
 	var preview *Plan
 	resolutions := batchResolutions(mutations)
-	if !sync && revision == "" && len(resolutions) == 0 {
-		// Save only still refuses definitions that could never synchronize.
-		if _, err := s.render(source); err != nil {
-			return nil, err
-		}
-	} else {
+	if _, err := s.render(source); err != nil {
+		return nil, err
+	}
+	if sync || revision != "" || len(resolutions) != 0 {
 		p, err := s.previewResolved(source, resolutions)
 		if err != nil {
 			return nil, err

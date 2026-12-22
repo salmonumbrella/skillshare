@@ -50,7 +50,7 @@ Rules apply to `skills`, `mcp`, `hooks` and `plugins` separately:
 - A kind neither the profile nor its bases mention is unrestricted. Profiles only narrow: they never enable a disabled hook or plugin or add targets. `mcp.projects` and `hooks.projects` entries stay.
 - Apply with `skillshare sync --all` (MCP, hooks) or `skillshare sync --all --plugins`; `profile use` alone switches only skills.
 - Sync removes what Skillshare wrote. An edited server or hook is kept as a conflict that blocks the sync. After the user agrees, `sync mcp --replace-entry TARGET:SERVER` removes the server; `hooks sync NAME --replace` leaves an Agent hook in place and stops managing it, but rewrites the Git hooks file.
-- A left-out plugin is uninstalled at the next plugin sync and its package stays in the config. Preview with `sync plugins --dry-run --json`. Cursor and Antigravity bindings without a `source` stay installed and cannot be left out.
+- A left-out plugin is uninstalled at the next plugin sync and its package stays in the config. Preview with `sync plugins --dry-run --json`. Cursor, Antigravity, Copilot, Antigravity CLI, Grok, Muse and OMP bindings without a `source` stay installed and cannot be left out.
 - `profile show` lists each restricted kind; JSON has `kinds` with `selected`, `origins`, `unmatched`, `retained`, `error`.
 
 ## Editing and switching

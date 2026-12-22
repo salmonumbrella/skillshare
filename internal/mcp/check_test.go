@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"skillshare/internal/profile"
 )
 
 func checkService(t *testing.T, config string) *Service {
@@ -177,6 +179,17 @@ func TestCheckClientRuleNamesTarget(t *testing.T) {
 	if report, err = s.Check(offlineCheck("docs")); err != nil || report.Summary.Errors != 0 {
 		t.Fatalf("an unselected refused server must not fail the check: %v %+v", err, report)
 	}
+	old := profile.Lookup
+	t.Cleanup(func() { profile.Lookup = old })
+	profile.Lookup = func(path, kind string) (func(string) bool, error) { return func(string) bool { return false }, nil }
+	report, err = s.Check(offlineCheck())
+	if err != nil || !hasFinding(findings(t, report, "workspace"), "error", "client-rule", "claude") {
+		t.Fatal(report, err)
+	}
+	if p, err := s.Preview(); err != nil || len(p.Changes) != 0 {
+		t.Fatal(p, err)
+	}
+
 }
 
 func TestCheckServerWithoutTargets(t *testing.T) {
@@ -358,5 +371,27 @@ func TestCheckPinWarningDoesNotFailServer(t *testing.T) {
 	}
 	if !hasFinding(findings(t, report, "local"), "warning", "pin", "") || !report.Servers[0].OK {
 		t.Fatalf("an unpinned package is a warning only: %+v", report.Servers)
+	}
+}
+
+func TestProfileValidatesLeftOutEntry(t *testing.T) {
+	old := profile.Lookup
+	t.Cleanup(func() { profile.Lookup = old })
+	profile.Lookup = func(path, kind string) (func(string) bool, error) { return func(string) bool { return false }, nil }
+
+	for _, preview := range []bool{false, true} {
+		s := checkService(t, "mcp: {targets: [claude]}\n")
+		m := Mutation{Name: "workspace", Server: &Server{Command: "echo"}}
+		rev := ""
+		if preview {
+			p, err := s.PreviewMutation(m)
+			if err != nil || len(p.Changes) != 0 {
+				t.Fatal(p, err)
+			}
+			rev = p.Revision
+		}
+		if _, err := s.Mutate(m, rev, false); err == nil {
+			t.Errorf("saved invalid entry with preview=%v", preview)
+		}
 	}
 }

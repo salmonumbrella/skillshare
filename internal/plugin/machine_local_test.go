@@ -263,3 +263,12 @@ func TestProfileKeepsImportedLocalPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestProfileRetainsSourceLessBindings(t *testing.T) {
+	for _, agent := range []string{"copilot", "omp"} {
+		_, retained, err := ProfilePackages([]byte("plugins: {packages: {demo: {bindings: {"+agent+": {id: demo@market}}}}}"), nil)
+		if err != nil || len(retained) != 1 || retained[0] != "demo/"+agent {
+			t.Errorf("%s: %v %v", agent, retained, err)
+		}
+	}
+}

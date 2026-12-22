@@ -255,11 +255,7 @@ func (s *Service) previewSource(source *Source) (*Plan, error) {
 // global source's projects land in the same map, so one plan, one revision and one ledger
 // owner cover every root: separate plans would each read the others' entries as leftovers.
 func (s *Service) render(source *Source) (map[fileKey]map[string]map[string]any, error) {
-	selected, err := profile.Lookup(source.ConfigPath, "mcp")
-	if err != nil {
-		return nil, err
-	}
-	desired, _, err := s.renderWithRoots(source, selected)
+	desired, _, err := s.renderWithRoots(source, nil)
 	return desired, err
 }
 

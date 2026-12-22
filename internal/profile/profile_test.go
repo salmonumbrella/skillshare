@@ -313,3 +313,24 @@ func TestProfileBaseMutations(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestMutateRemoveAbsentPattern(t *testing.T) {
+	n := section(t, `profiles:
+  all: {}
+  wide: {extends: [all]}
+  middle: {extends: [all]}
+  leaf: {extends: [middle], skills: {include: [local]}}
+  filtered: {extends: [all], skills: {exclude: [old]}}
+`)
+	for _, m := range []Mutation{
+		{Op: "edit", Name: "wide", RemoveInclude: []string{"missing"}},
+		{Op: "edit", Name: "middle", RemoveExclude: []string{"missing"}},
+		{Op: "edit", Name: "all", RemoveInclude: []string{"missing"}},
+		{Op: "edit", Name: "filtered", RemoveInclude: []string{"missing"}},
+	} {
+		next, change, err := Mutate(n, "", m)
+		if err != nil || change.Changed || !equalNodes(n, next) {
+			t.Errorf("%s: removing absent pattern changed YAML: %+v, %v", m.Name, change, err)
+		}
+	}
+}

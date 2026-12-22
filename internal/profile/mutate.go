@@ -110,7 +110,7 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 				setValue(skills, field.name, list)
 			}
 			setValue(entry, "skills", skills)
-		} else if m.Op != "replace" && len(m.AddInclude)+len(m.RemoveInclude)+len(m.AddExclude)+len(m.RemoveExclude) > 0 {
+		} else if m.Op != "replace" && (len(m.AddInclude)+len(m.AddExclude) > 0 || d.Skills != nil && (d.Skills.IncludePresent || d.Skills.ExcludePresent)) {
 			si := nodeIndex(entry, "skills")
 			if si < 0 {
 				setValue(entry, "skills", &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"})
@@ -249,6 +249,9 @@ func editList(parent *yaml.Node, key string, add, remove []string) {
 	}
 	i := nodeIndex(parent, key)
 	if i < 0 {
+		if len(add) == 0 {
+			return
+		}
 		setValue(parent, key, &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"})
 		i = nodeIndex(parent, key)
 	}

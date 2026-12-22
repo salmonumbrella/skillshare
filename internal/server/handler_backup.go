@@ -69,7 +69,7 @@ func (s *Server) backupRetention() backup.CleanupConfig {
 
 // backupRestoreDest maps a snapshot entry to the directory it restores into:
 // "<target>-agents" is that target's agents directory, a bare target name its
-// skills directory (global mode only; project snapshots hold agents only).
+// skills directory (including project profile snapshots).
 func (s *Server) backupRestoreDest(entry string, targets map[string]config.TargetConfig) (string, bool) {
 	if name, ok := backup.AgentsEntryTarget(entry); ok {
 		if t, found := targets[name]; found {
@@ -77,9 +77,6 @@ func (s *Server) backupRestoreDest(entry string, targets map[string]config.Targe
 				return ssync.ResolveTargetRoot(p, s.agentsSource()), true
 			}
 		}
-	}
-	if s.IsProjectMode() {
-		return "", false
 	}
 	if t, ok := targets[entry]; ok {
 		return ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource()), true

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ProfileDefinition, ProfilePreviewResult } from '../../api/client';
+import { pluginsApi, type PluginInventory } from '../../api/plugins';
 import { definition, mountProfiles, profileFixtures } from '../../test/profileFixtures';
 
 afterEach(() => {
@@ -245,10 +246,13 @@ it('shows what each restricted kind selects, without claiming a selected plugin 
         selected: ['demo'],
         origins: {},
         unmatched: [],
-        retained: ['demo/cursor', 'legacy/cursor'],
+        retained: ['demo/cursor', 'legacy/cursor', 'legacy/work'],
       },
     },
   });
+  vi.spyOn(pluginsApi, 'list').mockResolvedValue({
+    targetDefinitions: [{ target: 'cursor', label: 'Cursor' }],
+  } as unknown as PluginInventory);
   await mountProfiles('/profiles/server');
 
   const mcp = within(await screen.findByRole('region', { name: 'MCP servers' }));
@@ -256,15 +260,17 @@ it('shows what each restricted kind selects, without claiming a selected plugin 
   expect(mcp.getByText('sentry').nextElementSibling).toHaveTextContent('from base');
   // `constructor` has no origin, though every object has a property of that name.
   expect(mcp.getByText('constructor').nextElementSibling).toBeNull();
-  expect(mcp.getByText('Unmatched patterns: missing-*')).toBeInTheDocument();
+  expect(mcp.getByText('missing-*').closest('.ss-note')).toHaveTextContent(
+    'Unmatched patterns: missing-*',
+  );
 
   const hooks = within(screen.getByRole('region', { name: 'Hooks' }));
   expect(hooks.getByText('hooks must be a mapping')).toBeInTheDocument();
   expect(hooks.queryByText(/selected/i)).toBeNull();
 
   const plugins = within(screen.getByRole('region', { name: 'Plugins' }));
-  expect(plugins.getByText(/does not uninstall these.*: legacy\/cursor$/)).toBeInTheDocument();
-  expect(plugins.queryByText(/demo\/cursor/)).toBeNull();
+  const note = plugins.getByText(/^Not uninstalled although this profile leaves them out/);
+  await waitFor(() => expect(note).toHaveTextContent(/: legacy \(Cursor\), legacy \(work\)$/));
 });
 
 it('adds no section for a kind the profile does not restrict', async () => {

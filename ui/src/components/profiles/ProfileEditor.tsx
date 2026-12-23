@@ -419,9 +419,9 @@ export default function ProfileEditor({
             </section>
             {preview?.kinds && (
               // Closer to the sections it introduces than to the skills list above.
-              <p className="-mb-3 text-xs text-ink-3">
+              <p className="-mb-2 text-xs text-ink-3">
                 {beforeConfig}
-                <Link to="/config" className="font-semibold">
+                <Link to="/config" className="text-link underline">
                   {t('layout.nav.settings')} › {t('settings.tab.files')}
                 </Link>
                 {afterConfig}

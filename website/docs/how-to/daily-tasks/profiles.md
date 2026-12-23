@@ -37,10 +37,53 @@ source names, such as `frontend__button`, with Go globs. Use `frontend__*` for a
 group or `*` for all skills before exclusions. The preview comes from the server;
 it lists selected names and warns about include patterns matching nothing.
 
-An empty include selects **no skills**. A definition without a `skills` section
+These rules are for a profile that doesn't [extend another](#extend). An empty
+include selects **no skills**. A definition without a `skills` section
 passes all skills through; editing only its description preserves that behavior.
 Choose **Select specific skills** to deliberately restrict it. Excludes retained
 with an empty include are inert until an include is added again.
+
+## Build on another profile {#extend}
+
+When machines share most of their skills, put the shared part in one profile and
+list it under `extends` in the others. Edit the config file to add it; there is no
+command flag for it:
+
+```yaml
+profiles:
+  base:
+    skills:
+      include: ['git__*', 'docs__*']
+      exclude: [git__release]
+  laptop:
+    extends: [base]
+    skills:
+      include: ['frontend__*']
+  server:
+    extends: [base]
+    skills:
+      include: [deploy, git__release]
+      exclude: ['docs__*']
+```
+
+`laptop` gets everything `base` selects plus the frontend skills. `server` adds
+`deploy`, adds back the `git__release` that `base` leaves out, and drops the docs
+skills. Run `skillshare profile use laptop` on one machine and
+`skillshare profile use server` on the other. A later change to `base` reaches each
+machine once it has the updated config and runs `skillshare sync`.
+
+`skillshare profile show server` marks each skill that came from a base:
+
+```text
+Extends: base
+Include: [deploy git__release]; exclude: [docs__*]
+deploy
+git__commit (from base)
+git__release
+```
+
+See [the full rules](/docs/reference/commands/profile#extends) for several bases,
+bases without a `skills` section and broken bases.
 
 ## Assign from Skills {#assign}
 
@@ -66,10 +109,12 @@ preview, inspect it, then explicitly choose **Sync Now** to apply.
 
 **Rename profile** changes its name without replacing its patterns or activating
 an inactive profile. Save or cancel a dirty draft before renaming. Renaming the
-locally active definition follows that name in local state.
+locally active definition follows that name in local state. Profiles that extend it
+are updated to the new name.
 
 **Delete profile** requires confirmation and is disabled for the active profile.
-Switch away first. If it becomes active elsewhere before your request arrives,
+Switch away first. A profile that others extend cannot be deleted either; the error
+names them. Remove it from their `extends` first. If it becomes active elsewhere before your request arrives,
 the server refuses deletion. Deleting an inactive definition leaves installed
 source skills and target files in place. Definitions with unsupported fields are
 shown with a reason instead of opening an editor that might overwrite them.

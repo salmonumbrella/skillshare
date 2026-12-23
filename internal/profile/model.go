@@ -4,6 +4,7 @@ package profile
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"skillshare/internal/pattern"
@@ -20,6 +21,8 @@ type SkillSelection struct {
 
 type Definition struct {
 	Name, Description string
+	Extends           []string
+	bases             []Definition
 	Skills            *SkillSelection
 	Usable            bool
 	Reason            string
@@ -33,28 +36,46 @@ type Catalog struct {
 }
 
 type SelectionPreview struct {
+	Origins                            map[string]string
 	Selected, Unmatched, InertExcludes []string
 }
 
 // Preview lists the selected names and include patterns that match no name.
 func Preview(d Definition, names []string) (SelectionPreview, error) {
-	var result SelectionPreview
+	result := SelectionPreview{Origins: map[string]string{}}
 	if !d.Usable {
 		return result, fmt.Errorf("profile %q is unusable: %s", d.Name, d.Reason)
 	}
 	for _, name := range names {
-		if d.Selects(name) {
+		if selected, origin := d.decision(name, map[string]selection{}); selected {
+			if origin != "" && origin != d.Name {
+				result.Origins[name] = origin
+			}
 			result.Selected = append(result.Selected, name)
 		}
 	}
+	err := d.collectUnmatched(d.Name, names, map[string]bool{}, &result)
+	return result, err
+}
+
+func (d Definition) collectUnmatched(root string, names []string, visited map[string]bool, result *SelectionPreview) error {
+	if visited[d.Name] {
+		return nil
+	}
+	visited[d.Name] = true
+	for _, base := range d.bases {
+		if err := base.collectUnmatched(root, names, visited, result); err != nil {
+			return err
+		}
+	}
 	if d.Skills == nil {
-		return result, nil
+		return nil
 	}
 	include, exclude, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
 	if err != nil {
-		return result, err
+		return err
 	}
-	if len(include) == 0 {
+	if d.Name == root && len(include) == 0 && len(d.Extends) == 0 {
 		result.InertExcludes = exclude
 	}
 	for _, p := range include {
@@ -65,11 +86,11 @@ func Preview(d Definition, names []string) (SelectionPreview, error) {
 				break
 			}
 		}
-		if !found {
+		if !found && !slices.Contains(result.Unmatched, p) {
 			result.Unmatched = append(result.Unmatched, p)
 		}
 	}
-	return result, nil
+	return nil
 }
 
 func ValidateName(name string) error {
@@ -89,21 +110,56 @@ func ValidateDefinition(d Definition) error {
 	if d.Skills == nil {
 		return nil
 	}
-	if d.Skills.ExcludePresent && !d.Skills.IncludePresent {
+	if len(d.Extends) == 0 && d.Skills.ExcludePresent && !d.Skills.IncludePresent {
 		return fmt.Errorf("profile %q: exclude requires an include; add include: [\"*\"]", d.Name)
 	}
 	_, _, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
 	return err
 }
 
-// Selects applies the profile's additional empty-include rule.
 func (d Definition) Selects(name string) bool {
+	selected, _ := d.decision(name, map[string]selection{})
+	return selected
+}
+
+type selection struct {
+	selected bool
+	origin   string
+}
+
+// The first base that selects a name decides its origin.
+func (d Definition) decision(name string, memo map[string]selection) (bool, string) {
+	if prior, ok := memo[d.Name]; ok {
+		return prior.selected, prior.origin
+	}
+	selected, origin := d.evaluate(name, memo)
+	memo[d.Name] = selection{selected, origin}
+	return selected, origin
+}
+
+func (d Definition) evaluate(name string, memo map[string]selection) (bool, string) {
 	if !d.Usable {
-		return false
+		return false, ""
 	}
-	if d.Skills == nil {
-		return true
+	if d.Skills != nil {
+		include, exclude, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
+		if _, blocked := pattern.FirstMatch(name, exclude); err != nil || blocked {
+			return false, ""
+		}
+		if _, own := pattern.FirstMatch(name, include); own {
+			return true, d.Name
+		}
+		if len(d.bases) == 0 {
+			return len(d.Extends) > 0 && !d.Skills.IncludePresent, d.Name
+		}
 	}
-	include, exclude, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
-	return err == nil && len(include) > 0 && pattern.Match(name, include, exclude)
+	if len(d.bases) == 0 {
+		return true, ""
+	}
+	for _, base := range d.bases {
+		if selected, origin := base.decision(name, memo); selected {
+			return true, origin
+		}
+	}
+	return false, ""
 }

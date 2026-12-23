@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { ProfileDefinition, ProfilePreviewResult } from '../../api/client';
 import { definition, mountProfiles, profileFixtures } from '../../test/profileFixtures';
 
 afterEach(() => {
@@ -53,7 +54,7 @@ it('debounces previews and refuses to replace the current selected list with a s
   const include = await screen.findByLabelText('Include patterns');
   await waitFor(() => expect(f.preview).toHaveBeenCalled());
   f.preview.mockClear();
-  let resolveOld!: (value: { selected: string[]; unmatched: string[] }) => void;
+  let resolveOld!: (value: ProfilePreviewResult) => void;
   let resolveNew!: typeof resolveOld;
   f.preview
     .mockImplementationOnce(
@@ -79,6 +80,7 @@ it('debounces previews and refuses to replace the current selected list with a s
     await vi.advanceTimersByTimeAsync(1);
   });
   expect(f.preview).toHaveBeenCalledExactlyOnceWith({
+    name: 'work',
     skills: { include: ['alpha', 'beta'], exclude: [] },
   });
   fireEvent.change(include, { target: { value: 'gamma' } });
@@ -87,13 +89,14 @@ it('debounces previews and refuses to replace the current selected list with a s
     await vi.advanceTimersByTimeAsync(250);
   });
   expect(f.preview).toHaveBeenLastCalledWith({
+    name: 'work',
     skills: { include: ['alpha', 'beta', 'gamma'], exclude: [] },
   });
   await act(async () => {
-    resolveNew({ selected: ['current-result'], unmatched: ['missing-*'] });
+    resolveNew({ origins: {}, selected: ['current-result'], unmatched: ['missing-*'] });
   });
   await act(async () => {
-    resolveOld({ selected: ['stale-result'], unmatched: [] });
+    resolveOld({ origins: {}, selected: ['stale-result'], unmatched: [] });
   });
   const selected = screen.getByRole('region', { name: 'Selected skills' });
   expect(within(selected).getByText('current-result')).toBeInTheDocument();
@@ -138,49 +141,97 @@ it.each([
   },
 );
 
-it('refuses active deletion and applies an active edit only after an explicit skills sync', async () => {
-  const f = profileFixtures(true);
-  Object.assign(f.catalog, { active: 'work', state: 'active' });
-  f.replace.mockResolvedValue({ changed: true, needsSync: true, skills: null });
-  const result = {
-    results: [],
-    ignored_count: 0,
-    ignored_skills: [],
-    ignore_root: '',
-    ignore_repos: [],
-    profile: { name: 'work', state: 'active' as const, pending: false },
-    profileComplete: true,
-  };
-  f.sync.mockResolvedValueOnce({
-    ...result,
-    path_overlaps: [{ targets: ['claude', 'codex'], path: '/shared' }],
+it.each(['work', 'child'])(
+  'clears the sync prompt after editing work with %s active',
+  async (active) => {
+    const f = profileFixtures(true);
+    Object.assign(f.catalog, { active, state: 'active' });
+    f.replace.mockResolvedValue({ changed: true, needsSync: true, skills: null });
+    const result = {
+      results: [],
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+      profile: { name: active, state: 'active' as const, pending: false },
+      profileComplete: true,
+    };
+    f.sync.mockResolvedValueOnce({
+      ...result,
+      path_overlaps: [{ targets: ['claude', 'codex'], path: '/shared' }],
+    });
+    f.sync.mockResolvedValue({ ...result, path_overlaps: [] });
+    await mountProfiles('/profiles/work');
+    if (active === 'work') {
+      const remove = await screen.findByRole('button', { name: 'Delete profile' });
+      expect(remove).toBeDisabled();
+      fireEvent.click(remove);
+      expect(f.remove).not.toHaveBeenCalled();
+    }
+    fireEvent.change(await screen.findByLabelText('Description'), {
+      target: { value: 'Active focus' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() =>
+      expect(f.replace).toHaveBeenCalledExactlyOnceWith('work', {
+        description: 'Active focus',
+        skills: { include: ['alpha'], exclude: [] },
+      }),
+    );
+    expect(f.sync).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(f.sync).not.toHaveBeenCalled();
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Sync Now' }));
+    await waitFor(() =>
+      expect(f.sync).toHaveBeenCalledExactlyOnceWith({ dryRun: false, kind: 'skill' }),
+    );
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Sync Now' })).toBeEnabled(),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sync Now' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
+    expect(f.sync).toHaveBeenCalledTimes(2);
+  },
+);
+
+it.each<[string, ProfileDefinition['skills'], object, boolean?]>([
+  ['no skills key', null, {}],
+  ['an empty mapping', { include: null, exclude: null }, { skills: {} }],
+  ['only excludes', { include: null, exclude: ['beta'] }, { skills: { exclude: ['beta'] } }],
+  ['an explicitly empty include', { include: [], exclude: null }, { skills: { include: [] } }],
+  [
+    'the last include removed with a saved exclude',
+    { include: ['alpha'], exclude: [] },
+    { skills: { include: [], exclude: [] } },
+    true,
+  ],
+])('saves a child with %s', async (_, skills, saved, removeLast) => {
+  const f = profileFixtures(false, [definition('server', { extends: ['base'], skills })]);
+  f.preview.mockResolvedValue({
+    origins: { alpha: 'base' },
+    selected: ['alpha', 'constructor'],
+    unmatched: [],
   });
-  f.sync.mockResolvedValue({ ...result, path_overlaps: [] });
-  await mountProfiles('/profiles/work');
-  expect(await screen.findByRole('button', { name: 'Delete profile' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete profile' }));
-  expect(f.remove).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Active focus' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  await mountProfiles('/profiles/server');
+  expect(await screen.findByText('from base')).toBeInTheDocument();
+  // `constructor` has no origin, though every object has a property of that name.
+  expect(screen.getAllByText(/^from /)).toHaveLength(1);
+  expect(screen.getByText('Extends base')).toBeInTheDocument();
+  const save = screen.getByRole('button', { name: 'Save profile' });
+  expect(save).toBeDisabled();
+  if (removeLast) {
+    fireEvent.click(screen.getByRole('button', { name: 'Remove alpha' }));
+  } else {
+    expect(f.preview).toHaveBeenLastCalledWith({ name: 'server', ...saved });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'New focus' } });
+  }
+  fireEvent.click(save);
   await waitFor(() =>
-    expect(f.replace).toHaveBeenCalledExactlyOnceWith('work', {
-      description: 'Active focus',
-      skills: { include: ['alpha'], exclude: [] },
+    expect(f.replace).toHaveBeenCalledExactlyOnceWith('server', {
+      description: removeLast ? 'Focus' : 'New focus',
+      ...saved,
     }),
   );
-  expect(f.sync).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
-  const dialog = await screen.findByRole('dialog');
-  expect(f.sync).not.toHaveBeenCalled();
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Sync Now' }));
-  await waitFor(() =>
-    expect(f.sync).toHaveBeenCalledExactlyOnceWith({ dryRun: false, kind: 'skill' }),
-  );
-  await waitFor(() =>
-    expect(within(dialog).getByRole('button', { name: 'Sync Now' })).toBeEnabled(),
-  );
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Sync Now' }));
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Close' }));
-  expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
-  expect(f.sync).toHaveBeenCalledTimes(2);
 });

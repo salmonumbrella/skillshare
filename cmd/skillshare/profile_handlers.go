@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"skillshare/internal/profile"
 	"skillshare/internal/profileapply"
@@ -115,6 +116,8 @@ func profileUse(scope profileapply.Scope, o profileOptions) error {
 }
 
 type profileRow struct {
+	Extends       []string                `json:"extends"`
+	Origins       map[string]string       `json:"origins"`
 	Name          string                  `json:"name"`
 	Description   string                  `json:"description"`
 	Skills        *profile.SkillSelection `json:"skills"`
@@ -153,7 +156,7 @@ func profileRead(scope profileapply.Scope, o profileOptions) error {
 	for _, key := range keys {
 		d := v.Catalog.Definitions[key]
 		p, _ := profile.Preview(d, names)
-		row := profileRow{Name: key, Description: d.Description, Skills: d.Skills, Selected: p.Selected, Unmatched: p.Unmatched, InertExcludes: p.InertExcludes, Usable: d.Usable, Reason: d.Reason}
+		row := profileRow{Name: key, Extends: append([]string{}, d.Extends...), Origins: p.Origins, Description: d.Description, Skills: d.Skills, Selected: p.Selected, Unmatched: p.Unmatched, InertExcludes: p.InertExcludes, Usable: d.Usable, Reason: d.Reason}
 		if o.action == "show" && d.Usable {
 			row.Targets, err = v.Candidate(key).TargetCounts(discovery.Skills)
 			if err != nil {
@@ -187,12 +190,18 @@ func profileRead(scope profileapply.Scope, o profileOptions) error {
 			ui.Note(row.Description)
 		}
 		if o.action == "show" {
-			if row.Skills == nil {
+			if len(row.Extends) > 0 {
+				ui.Note("Extends: " + strings.Join(row.Extends, ", "))
+			}
+			if row.Skills == nil && len(row.Extends) == 0 {
 				ui.Note("Skills: unrestricted")
-			} else {
+			} else if row.Skills != nil {
 				ui.Note(fmt.Sprintf("Include: %v; exclude: %v", row.Skills.Include, row.Skills.Exclude))
 			}
 			for _, name := range row.Selected {
+				if origin := row.Origins[name]; origin != "" {
+					name += " (from " + origin + ")"
+				}
 				ui.Note(name)
 			}
 			for _, pattern := range row.Unmatched {

@@ -1,6 +1,8 @@
 export interface ProfileDefinition {
   name: string;
   description: string;
+  /** The profiles this one builds on; empty for a standalone profile. */
+  extends: string[];
   /** null passes all skills through; an empty include array selects none. */
   skills: { include: string[] | null; exclude: string[] | null } | null;
   selected: number;
@@ -72,6 +74,8 @@ export interface ProfileMutationResult {
 }
 
 export interface ProfilePreviewResult {
+  /** The base each inherited name came from; the profile's own names are absent. */
+  origins: Record<string, string>;
   selected: string[];
   unmatched: string[];
 }

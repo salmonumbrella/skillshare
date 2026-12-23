@@ -31,7 +31,8 @@ export const profilesApi = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    preview: (body: Pick<ProfileDraft, 'skills'>) =>
+    /** `name` previews the draft over that saved profile's bases. */
+    preview: (body: Pick<ProfileDraft, 'name' | 'skills'>) =>
       apiFetch<ProfilePreviewResult>('/profiles/preview', {
         method: 'POST',
         body: JSON.stringify(body),

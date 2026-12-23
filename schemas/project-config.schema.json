@@ -16,6 +16,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "extends": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$", "not": {"const": "none"}}},
           "description": {"type": "string", "pattern": "^[^\\r\\n]*$"},
           "skills": {
             "type": ["object", "null"],
@@ -23,10 +24,11 @@
             "properties": {
               "include": {"type": "array", "items": {"type": "string"}},
               "exclude": {"type": "array", "items": {"type": "string"}}
-            },
-            "dependentRequired": {"exclude": ["include"]}
+            }
           }
-        }
+        },
+        "if": {"required": ["extends"], "properties": {"extends": {"minItems": 1}}},
+        "else": {"properties": {"skills": {"dependentRequired": {"exclude": ["include"]}}}}
       }
     },
     "mcp": {"$ref": "mcp.schema.json#/$defs/projectConfiguration"},

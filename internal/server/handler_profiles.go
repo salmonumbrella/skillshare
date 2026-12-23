@@ -38,6 +38,7 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.Sort(names)
 	type row struct {
+		Extends     []string                `json:"extends"`
 		Name        string                  `json:"name"`
 		Description string                  `json:"description"`
 		Skills      *profile.SkillSelection `json:"skills"`
@@ -54,7 +55,7 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 		if unmatched == nil {
 			unmatched = []string{}
 		}
-		rows = append(rows, row{Name: name, Description: d.Description, Skills: d.Skills, Selected: len(preview.Selected), Unmatched: unmatched, Usable: d.Usable, Reason: d.Reason})
+		rows = append(rows, row{Name: name, Extends: append([]string{}, d.Extends...), Description: d.Description, Skills: d.Skills, Selected: len(preview.Selected), Unmatched: unmatched, Usable: d.Usable, Reason: d.Reason})
 	}
 	info := v.Info(discovery.Skills)
 	if info == nil {
@@ -243,18 +244,31 @@ func (s *Server) handleProfileSkills(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePreviewProfile(w http.ResponseWriter, r *http.Request) {
-	_, skills, ok := decodeProfileDraft(w, r)
+	body, skills, ok := decodeProfileDraft(w, r)
 	if !ok {
-		return
-	}
-	draft := profile.Definition{Name: "preview", Skills: skills, Usable: true}
-	if err := profile.ValidateDefinition(draft); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	v, err := profileapply.Load(s.profileScope())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	draft := profile.Definition{Name: "preview", Usable: true}
+	if len(body.Name) > 0 {
+		var name string
+		if json.Unmarshal(body.Name, &name) != nil {
+			writeError(w, http.StatusBadRequest, "name must be a string")
+			return
+		}
+		var ok bool
+		draft, ok = v.Catalog.Definitions[name]
+		if !ok {
+			draft = profile.Definition{Name: name, Reason: "not defined"}
+		}
+	}
+	draft.Skills = skills
+	if err := profile.ValidateDefinition(draft); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	discovery, err := v.Discover()
@@ -275,7 +289,8 @@ func (s *Server) handlePreviewProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, struct {
-		Selected  []string `json:"selected"`
-		Unmatched []string `json:"unmatched"`
-	}{append([]string{}, preview.Selected...), append([]string{}, preview.Unmatched...)})
+		Origins   map[string]string `json:"origins"`
+		Selected  []string          `json:"selected"`
+		Unmatched []string          `json:"unmatched"`
+	}{preview.Origins, append([]string{}, preview.Selected...), append([]string{}, preview.Unmatched...)})
 }

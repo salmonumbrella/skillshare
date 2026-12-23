@@ -11,7 +11,7 @@ import DialogShell from '../DialogShell';
 import { Input } from '../Input';
 import SyncPreviewModal from '../SyncPreviewModal';
 import PatternInput from '../targets/PatternInput';
-import { profileReason } from './profileView';
+import { draftSkills, profileReason } from './profileView';
 
 export default function ProfileEditor({
   profile,
@@ -39,14 +39,15 @@ export default function ProfileEditor({
   const client = useQueryClient();
   const creating = !profile;
   const editable = creating || profile.usable;
+  const bases = profile?.extends.join(', ');
   const [name, setName] = useState(profile?.name ?? '');
   const [description, setDescription] = useState(profile?.description ?? '');
   const [specific, setSpecific] = useState(creating || profile?.skills != null);
   const [include, setInclude] = useState(profile?.skills?.include ?? []);
   const [exclude, setExclude] = useState(profile?.skills?.exclude ?? []);
   const selection = useMemo(
-    () => (specific ? { include, exclude } : undefined),
-    [specific, include, exclude],
+    () => (specific ? draftSkills(include, exclude, profile) : undefined),
+    [specific, include, exclude, profile],
   );
   const body = useMemo(
     () => ({ description, ...(selection && { skills: selection }) }),
@@ -68,7 +69,7 @@ export default function ProfileEditor({
   const fetched = JSON.stringify({
     description: profile?.description ?? '',
     ...(profile?.skills != null && {
-      skills: { include: profile.skills.include ?? [], exclude: profile.skills.exclude ?? [] },
+      skills: draftSkills(profile.skills.include ?? [], profile.skills.exclude ?? [], profile),
     }),
   });
   const lastFetched = useRef(fetched);
@@ -94,7 +95,10 @@ export default function ProfileEditor({
       setPreviewing(true);
       setPreviewError('');
       void api.profiles
-        .preview(selection ? { skills: selection } : {})
+        .preview({
+          ...(profile && { name: profile.name }),
+          ...(selection && { skills: selection }),
+        })
         .then((result) => {
           if (!stale) setPreview(result);
         })
@@ -112,7 +116,7 @@ export default function ProfileEditor({
       stale = true;
       clearTimeout(timer);
     };
-  }, [editable, selection, t]);
+  }, [editable, profile, selection, t]);
 
   const fail = (cause: unknown, candidate = name.trim()) =>
     setError(profileReason(cause instanceof Error ? cause.message : String(cause), t, candidate));
@@ -166,6 +170,11 @@ export default function ProfileEditor({
     }
   };
 
+  // True whether or not a base says anything about skills, which the list response cannot tell.
+  const extendsLine = bases && (
+    <p className="text-sm text-ink-3">{t('profileEdit.extends', { names: bases })}</p>
+  );
+
   return (
     <div className="flex flex-col gap-5">
       {!renaming && error && (
@@ -203,17 +212,23 @@ export default function ProfileEditor({
                   disabled={busy}
                 />
               )}
-              {!specific && <p className="text-sm text-ink-3">{t('profileEdit.passThrough')}</p>}
+              {!specific &&
+                (extendsLine || (
+                  <p className="text-sm text-ink-3">{t('profileEdit.passThrough')}</p>
+                ))}
               {specific && (
                 <>
-                  <div className="ss-fld">
-                    <label htmlFor={`${id}-include`}>{t('profileEdit.include')}</label>
-                    <PatternInput
-                      id={`${id}-include`}
-                      patterns={include}
-                      onChange={setInclude}
-                      disabled={busy}
-                    />
+                  <div className="flex flex-col gap-2">
+                    {extendsLine}
+                    <div className="ss-fld">
+                      <label htmlFor={`${id}-include`}>{t('profileEdit.include')}</label>
+                      <PatternInput
+                        id={`${id}-include`}
+                        patterns={include}
+                        onChange={setInclude}
+                        disabled={busy}
+                      />
+                    </div>
                   </div>
                   <div className="ss-fld">
                     <label htmlFor={`${id}-exclude`}>{t('profileEdit.exclude')}</label>
@@ -224,8 +239,10 @@ export default function ProfileEditor({
                       disabled={busy}
                     />
                   </div>
-                  <p className="text-xs text-ink-3">{t('profileEdit.patternHint')}</p>
-                  {include.length === 0 && exclude.length > 0 && (
+                  <p className="text-xs text-ink-3">
+                    {t(bases ? 'profileEdit.childHint' : 'profileEdit.patternHint')}
+                  </p>
+                  {!bases && include.length === 0 && exclude.length > 0 && (
                     <div className="ss-note inf">{t('profileEdit.inert')}</div>
                   )}
                 </>
@@ -294,8 +311,13 @@ export default function ProfileEditor({
                   </p>
                   <div className="ss-list max-h-64 overflow-y-auto">
                     {preview.selected.map((skill) => (
-                      <div key={skill} className="ss-r font-mono text-sm">
-                        {skill}
+                      <div key={skill} className="ss-r text-sm">
+                        <span className="min-w-0 flex-1 break-all font-mono">{skill}</span>
+                        {Object.hasOwn(preview.origins, skill) && (
+                          <span className="ss-tag">
+                            {t('profileEdit.fromBase', { name: preview.origins[skill] })}
+                          </span>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -372,7 +394,7 @@ export default function ProfileEditor({
           kind="skill"
           profilePending={needsSync}
           onComplete={(result) => {
-            if (result.profile?.name === name && result.profileComplete) setNeedsSync(false);
+            if (result.profileComplete) setNeedsSync(false);
           }}
         />
       )}

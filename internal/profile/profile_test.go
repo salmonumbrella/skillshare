@@ -2,6 +2,7 @@ package profile
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -106,6 +107,17 @@ func TestPreview(t *testing.T) {
 	p, err = Preview(empty, []string{"old"})
 	if err != nil || len(p.InertExcludes) != 1 || p.InertExcludes[0] != "old" {
 		t.Fatalf("inert excludes = %+v, %v", p, err)
+	}
+
+	defs := Parse(section(t, `profiles:
+  base: {skills: {include: [typo-*]}}
+  work: {extends: [base]}
+  leaf: {extends: [work, base], skills: {include: [typo-*, other-*]}}
+`)).Definitions
+	for name, want := range map[string][]string{"work": {"typo-*"}, "leaf": {"typo-*", "other-*"}} {
+		if p, err := Preview(defs[name], []string{"alpha"}); err != nil || !slices.Equal(p.Unmatched, want) {
+			t.Errorf("%s: unmatched %v, %v", name, p.Unmatched, err)
+		}
 	}
 }
 
@@ -236,6 +248,13 @@ func TestMutate_SkillsPreserveYAMLAndBatchResults(t *testing.T) {
 }
 
 func TestMutateDeletesUnusableProfile(t *testing.T) {
+	n := section(t, `profiles:
+  left: {extends: [right]}
+  right: {extends: [left]}
+`)
+	if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: "left"}); err != nil {
+		t.Fatal(err)
+	}
 	var original yaml.Node
 	if err := yaml.Unmarshal([]byte(`broken:
   skills:
@@ -245,5 +264,130 @@ func TestMutateDeletesUnusableProfile(t *testing.T) {
 	}
 	if _, _, err := Mutate(original.Content[0], "", Mutation{Op: "delete", Name: "broken"}); err != nil {
 		t.Fatalf("delete unusable profile: %v", err)
+	}
+}
+
+func TestProfileInheritance(t *testing.T) {
+	n := section(t, `profiles:
+  child: {extends: [silent, left, right], skills: {include: [local, restored], exclude: [old]}}
+  left: {extends: [base], skills: {include: [shared]}}
+  right: {extends: [base], skills: {include: [shared, extra]}}
+  base: {skills: {include: [core, old, restored], exclude: [restored]}}
+  silent: {}
+  narrow: {extends: [silent], skills: {include: [local]}}
+  wide: {extends: [silent], skills: {exclude: [old]}}
+  leaf: {extends: [wide], skills: {include: [local]}}
+  inherited: {extends: [base], skills: {exclude: [old]}}
+`)
+	c := Parse(n)
+	p, err := Preview(c.Definitions["child"], []string{"core", "old", "local", "restored", "shared", "extra", "other"})
+	if err != nil || !slices.Equal(p.Selected, []string{"core", "local", "restored", "shared", "extra"}) || len(p.Origins) != 3 || p.Origins["core"] != "base" || p.Origins["shared"] != "left" || p.Origins["extra"] != "right" {
+		t.Fatal(p, err)
+	}
+	if c.Definitions["narrow"].Selects("other") || !c.Definitions["wide"].Selects("other") || c.Definitions["wide"].Selects("old") {
+		t.Fatal(c)
+	}
+	p, err = Preview(c.Definitions["leaf"], []string{"local", "old", "other"})
+	if err != nil || !slices.Equal(p.Selected, []string{"local", "other"}) || len(p.Origins) != 1 || p.Origins["other"] != "wide" {
+		t.Fatal(p, err)
+	}
+	p, err = Preview(c.Definitions["inherited"], []string{"core", "old"})
+	if err != nil || len(p.InertExcludes) != 0 || !slices.Equal(p.Selected, []string{"core"}) {
+		t.Fatal(p, err)
+	}
+}
+
+func TestProfileBrokenBases(t *testing.T) {
+	for _, raw := range []string{"", "base: {extends: [child]}", "base: {skills: {include: [1]}}", "base: {extends: [base]}"} {
+		n := section(t, "profiles:\n  child: {extends: [base]}\n  "+raw+"\n")
+		if d := Parse(n).Definitions["child"]; d.Usable || !strings.Contains(d.Reason, "base") || (raw == "" && !strings.Contains(d.Reason, "does not exist")) || ValidateSection(n) == nil {
+			t.Fatal(d)
+		}
+	}
+	n := section(t, "profiles: {child: {extends: [base]}, base: {mcp: {}}}")
+	if Parse(n).Definitions["child"].Usable || ValidateSection(n) != nil {
+		t.Fatal(Parse(n))
+	}
+}
+
+func TestProfileBaseMutations(t *testing.T) {
+	n := section(t, "profiles: {base: {skills: {include: [a,b]}}, child: {extends: [base]}, leaf: {extends: [child]}}")
+	n, _, err := Mutate(n, "leaf", Mutation{Op: "rename", Name: "base", NewName: "new"})
+	if err != nil || !Parse(n).Definitions["leaf"].Selects("a") {
+		t.Fatal(err)
+	}
+	n, ch, err := Mutate(n, "leaf", Mutation{Op: "edit", Name: "new", AddInclude: []string{"c"}})
+	if err != nil || !ch.NeedsSync || !Parse(n).Definitions["leaf"].Selects("c") {
+		t.Fatal(ch, err)
+	}
+	n, ch, err = Mutate(n, "leaf", Mutation{Op: "remove-skills", Name: "child", Skills: []string{"a"}})
+	if err != nil || !ch.NeedsSync {
+		t.Fatal(ch, err)
+	}
+	d := Parse(n).Definitions["child"]
+	if d.Skills.IncludePresent || d.Selects("a") || !d.Selects("b") || d.Selects("other") {
+		t.Fatal(d)
+	}
+}
+
+func TestMutateRemoveAbsentPattern(t *testing.T) {
+	n := section(t, `profiles:
+  all: {}
+  wide: {extends: [all]}
+  middle: {extends: [all]}
+  filtered: {extends: [all], skills: {exclude: [old]}}
+`)
+	for _, m := range []Mutation{
+		{Op: "edit", Name: "wide", RemoveInclude: []string{"missing"}},
+		{Op: "edit", Name: "middle", RemoveExclude: []string{"missing"}},
+		{Op: "edit", Name: "all", RemoveInclude: []string{"missing"}},
+		{Op: "edit", Name: "filtered", RemoveInclude: []string{"missing"}},
+	} {
+		next, change, err := Mutate(n, "", m)
+		if err != nil || change.Changed || !equalNodes(n, next) {
+			t.Errorf("%s: removing absent pattern changed YAML: %+v, %v", m.Name, change, err)
+		}
+	}
+}
+
+func TestDeleteBaseOfUnknownChild(t *testing.T) {
+	n := section(t, "profiles: {base: {}, server: {extends: [base], future: true}, laptop: {extends: [base]}}")
+	if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: "base"}); err == nil || err.Error() != `cannot delete profile "base": extended by laptop, server` {
+		t.Fatal(err)
+	}
+}
+
+func TestRemoveSkillsSilentBase(t *testing.T) {
+	n := section(t, "profiles: {empty: {}, base: {extends: [empty]}, child: {extends: [base], skills: {include: [a]}}}")
+	for name, child := range map[string]string{"empty": "base", "base": "child"} {
+		_, _, err := Mutate(n, "", Mutation{Op: "remove-skills", Name: name, Skills: []string{"a"}})
+		if err == nil || !strings.Contains(err.Error(), child) || !strings.Contains(err.Error(), "skills list") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func overlappingProfiles(depth int, paired bool) Definition {
+	a := Definition{Name: "root", Usable: true, Skills: &SkillSelection{Include: []string{"missing"}, IncludePresent: true}}
+	b := a
+	for i := 0; i < depth; i++ {
+		next := Definition{Name: fmt.Sprintf("a%d", i), Usable: true, bases: []Definition{a, b}, Extends: []string{a.Name, b.Name}}
+		if paired {
+			b = next
+			b.Name = fmt.Sprintf("b%d", i)
+		} else {
+			b = a
+		}
+		a = next
+	}
+	return a
+}
+
+func TestPreviewOverlappingProfiles(t *testing.T) {
+	for _, paired := range []bool{true, false} {
+		p, err := Preview(overlappingProfiles(60, paired), []string{"other"})
+		if err != nil || len(p.Selected) != 0 || !slices.Equal(p.Unmatched, []string{"missing"}) {
+			t.Fatal(p, err)
+		}
 	}
 }

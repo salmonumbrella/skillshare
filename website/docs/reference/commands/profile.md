@@ -34,9 +34,37 @@ All commands accept `-g` / `--global` and `-p` / `--project`, with normal projec
 
 Names use 1–64 lowercase letters, digits, underscores or hyphens, starting with a letter or digit. `none` is reserved. Patterns use Go `filepath.Match` on the **flat source name**, such as `frontend__button`, regardless of the target's naming mode. Quote globs so your shell does not expand them.
 
-Create without patterns makes an empty selection. A definition with no `skills` key does not limit skills; `skills: {}`, empty includes and blank-only includes select nothing. Excludes require an include key: use `include: ['*']` for everything except the exclusions. Explicit `include: []` with excludes is valid; show marks those excludes as inert. Unknown keys are preserved on save, but make that definition unusable on this version.
+Create without patterns makes an empty selection. The rest of this paragraph covers profiles without [`extends`](#extends). A definition with no `skills` key does not limit skills; `skills: {}`, empty includes and blank-only includes select nothing. Excludes require an include key: use `include: ['*']` for everything except the exclusions. Explicit `include: []` with excludes is valid; show marks those excludes as inert.
 
-Definition changes save without syncing. Changes affecting the active selection print `Next: skillshare sync`. Renaming the locally active definition follows its name in local state. Deleting it is refused until you switch away.
+Unknown keys are preserved on save, but make that definition, and any that extend it, unusable on this version.
+
+Definition changes save without syncing. Changes affecting the active selection, including edits to a profile it extends, print `Next: skillshare sync`. Renaming the locally active definition follows its name in local state. Deleting it is refused until you switch away.
+
+## Extend other profiles {#extends}
+
+`extends` lists profiles from the same config to build on. Set it in the config file; no flag edits it.
+
+```yaml
+profiles:
+  base:
+    skills: {include: ['git__*', 'docs__*'], exclude: [git__release]}
+  laptop:
+    extends: [base]
+    skills: {include: ['frontend__*']}
+  server:
+    extends: [base]
+    skills: {include: [deploy, git__release], exclude: ['docs__*']}
+```
+
+- **Combining:** a profile starts with every skill any of its bases selects, adds its own `include`, then drops its own `exclude`. Bases can extend other profiles.
+- **Adding back:** a base's `exclude` narrows only that base. Above, `server` includes `git__release` again.
+- **Silent base:** a base with no `skills` key, itself or in the profiles it extends, adds nothing. If every base is silent, the profile's own `include` is the whole selection; without an `include` key, it starts from all skills. `profile create` writes `skills: {}` when given no patterns. This makes the base non-silent. It selects nothing without `extends`, selects all skills if it extends only silent bases, and otherwise inherits the selection from its non-silent bases.
+- If another profile extends a silent base, give the base a `skills` list before removing skills from it or the removal will be refused.
+- **Exclude alone:** with at least one base, `exclude` needs no `include` key.
+- **Broken base:** a missing or unusable base, or a cycle, makes the profile unusable, with a reason such as `base profile "base" does not exist`. If that profile is active, skill sync [refuses until repaired](#state-and-recovery).
+- **Rename and delete:** renaming a base updates every `extends` that lists it. Deleting one is refused if a profile that extends it is usable or contains keys this version does not recognize: `cannot delete profile "base": extended by laptop, server`.
+
+`profile show` prints `Extends: base` and marks inherited skills, such as `git__commit (from base)`. The name is the profile whose `include` matched, which can be a base's own base. If several bases select a skill, the first one listed is used. A skill the profile includes itself has no mark.
 
 ## Switch options {#switch-options}
 
@@ -68,6 +96,6 @@ With no profile key or state, existing commands retain their behavior. Inactive 
 
 ## JSON {#json}
 
-Switch output contains `profile: {previous, active, pending}`, `complete`, per-target `targets` with `added`, `refreshed`, `removed`, `converted`, `kept_modified`, plus `blocked`, `symlink_targets` and `snapshot`. Target state is `applied`, `incomplete` or `failed`. Check the exit code as well as the result. List/show include definition usability, selected names, unmatched patterns and, for show, per-target selected counts.
+Switch output contains `profile: {previous, active, pending}`, `complete`, per-target `targets` with `added`, `refreshed`, `removed`, `converted`, `kept_modified`, plus `blocked`, `symlink_targets` and `snapshot`. Target state is `applied`, `incomplete` or `failed`. Check the exit code as well as the result. List/show include definition usability, selected names, unmatched patterns and, for show, per-target selected counts. Each row also has `extends`, a list, and `origins`, which maps each inherited skill to the profile it came from.
 
 See [configuration](/docs/reference/targets/configuration#profiles), [filtering](/docs/reference/filtering#profiles), [sync](/docs/reference/commands/sync) and [status](/docs/reference/commands/status).

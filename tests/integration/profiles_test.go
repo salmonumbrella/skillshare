@@ -420,3 +420,33 @@ func TestProfiles_OrdinarySyncBacksUpBeforeRefresh(t *testing.T) {
 		t.Fatal("fixture did not refresh")
 	}
 }
+
+func TestProfileInheritedSwitch(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		f := newProfileFixture(t, project, "merge")
+		data, err := os.ReadFile(f.config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f.config, append(data, []byte("  server: {extends: [a], skills: {include: [beta]}}\n")...), 0600); err != nil {
+			t.Fatal(err)
+		}
+		show := f.run("profile", "show", "server", "--json")
+		show.AssertSuccess(t)
+		var out struct {
+			Profiles []struct {
+				Extends []string
+				Origins map[string]string
+			}
+		}
+		if err := json.Unmarshal([]byte(show.Stdout), &out); err != nil || len(out.Profiles) != 1 || len(out.Profiles[0].Extends) != 1 || out.Profiles[0].Origins["alpha"] != "a" || len(out.Profiles[0].Origins) != 1 {
+			t.Fatal(show.Stdout, err)
+		}
+		f.run("profile", "use", "server").AssertSuccess(t)
+		for _, name := range []string{"alpha", "beta"} {
+			if _, err := os.Readlink(filepath.Join(f.target, name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

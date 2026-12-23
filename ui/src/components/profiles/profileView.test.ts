@@ -19,6 +19,7 @@ it('hides an unused picker, keeps unavailable state repairable, and orders unusa
     profiles: ['z', 'a'].map((name) => ({
       name,
       description: name,
+      extends: [],
       skills: null,
       selected: 2,
       unmatched: [],

@@ -490,6 +490,7 @@ func TestProfilesAPI_PutPreservesSkillsPresence(t *testing.T) {
 			{"all", `{"description":"Updated"}`, true, false},
 			{"work", `{"description":"Updated"}`, false, true},
 			{"all", `{"skills":{"include":[]}}`, false, false},
+			{"child", `{"skills":{"include":[]}}`, false, false},
 			{"work", `{"skills":{}}`, false, false},
 			{"work", `{"skills":null}`, false, false},
 		} {
@@ -499,7 +500,7 @@ func TestProfilesAPI_PutPreservesSkillsPresence(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				profileFixtureWrite(t, f.path, strings.Replace(string(raw), "  broken:\n    future: true", "  broken: # keep sibling\n    future: true # unknown retained", 1))
+				profileFixtureWrite(t, f.path, strings.Replace(string(raw), "  broken:\n    future: true", "  child: {extends: [all], skills: {include: [alpha]}}\n  broken: # keep sibling\n    future: true # unknown retained", 1))
 				out := profileDefinitionRequest(t, f, http.MethodPut, "/api/profiles/"+tc.name, tc.body, false)
 				v, err := profileapply.Load(f.scope)
 				if err != nil || !*out.Changed || *out.NeedsSync {
@@ -853,6 +854,53 @@ func TestProfilesAPI_SyncReportsDefinitionCompletion(t *testing.T) {
 					t.Fatal("definition sync unexpectedly became a pending switch")
 				}
 			})
+		}
+	}
+}
+
+func TestProfilesAPI_Inheritance(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		f := newProfileRouteFixture(t, project)
+		data, err := os.ReadFile(f.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		profileFixtureWrite(t, f.path, string(data)+"  child: {extends: [work]}\n  base: {}\n  server: {extends: [base]}\n")
+		profileDefinitionRequest(t, f, http.MethodPut, "/api/profiles/server", `{"skills":{"exclude":["beta"]}}`, false)
+		rr := projectRequest(t, f.server, http.MethodGet, "/api/profiles", "")
+		type profileRow struct {
+			Name     string
+			Extends  []string
+			Selected int
+		}
+		var list struct{ Profiles []profileRow }
+		if err := json.Unmarshal(rr.Body.Bytes(), &list); err != nil || !slices.ContainsFunc(list.Profiles, func(row profileRow) bool {
+			return row.Name == "server" && slices.Equal(row.Extends, []string{"base"}) && row.Selected == 2
+		}) {
+			t.Fatal(rr.Body.String(), err)
+		}
+		rr = projectRequest(t, f.server, http.MethodPost, "/api/profiles/preview", `{"name":"child","skills":{"include":["beta"]}}`)
+		var draft struct {
+			Selected []string
+			Origins  map[string]string
+		}
+		if err := json.Unmarshal(rr.Body.Bytes(), &draft); err != nil || !slices.Equal(draft.Selected, []string{"alpha", "beta"}) || !maps.Equal(draft.Origins, map[string]string{"alpha": "work"}) {
+			t.Fatal(rr.Body.String(), err)
+		}
+	}
+}
+
+func TestProfilesAPI_PreviewUnavailable(t *testing.T) {
+	f := newProfileRouteFixture(t, false)
+	for name, reason := range map[string]string{
+		"missing": "not defined",
+		"broken":  `unknown profile key "future"`,
+	} {
+		rr := projectRequest(t, f.server, http.MethodPost, "/api/profiles/preview", fmt.Sprintf(`{"name":%q}`, name))
+		var out profileRouteReply
+		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != http.StatusBadRequest ||
+			out.Error != fmt.Sprintf(`profile %q is unusable: %s`, name, reason) {
+			t.Errorf("%s: %d %s %v", name, rr.Code, rr.Body.String(), err)
 		}
 	}
 }

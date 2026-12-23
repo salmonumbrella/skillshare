@@ -45,16 +45,23 @@ it('keeps an unusable definition from being overwritten through the list', async
   expect(f.remove).not.toHaveBeenCalled();
 });
 
-it('keeps the inactive definition when a concurrent active-delete refusal arrives', async () => {
+it.each([
+  ['cannot delete active profile "work"', 'cannot delete active profile "work"', 400],
+  [
+    'cannot delete profile "work": extended by laptop, server',
+    'Cannot delete profile work: extended by laptop, server.',
+    409,
+  ],
+])('keeps the inactive definition after refusal: %s', async (message, expected, status) => {
   const f = profileFixtures();
-  f.remove.mockRejectedValue(new ApiError(400, 'cannot delete active profile "work"'));
+  f.remove.mockRejectedValue(new ApiError(status, message));
   await mountProfiles('/profiles/work');
   fireEvent.click(await screen.findByRole('button', { name: 'Delete profile' }));
   const dialog = await screen.findByRole('dialog');
   expect(f.remove).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete profile' }));
   await waitFor(() => expect(f.remove).toHaveBeenCalledExactlyOnceWith('work'));
-  expect(await screen.findByText('cannot delete active profile "work"')).toBeInTheDocument();
+  expect(await screen.findByText(expected)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeInTheDocument();
   expect(f.sync).not.toHaveBeenCalled();
 });

@@ -13,6 +13,32 @@ skillshare profile use --none
 
 Use `-g` or `-p` to choose a config. Definitions are shared YAML under `profiles`; active state and pending are local to the canonical config identity. No `skills` key is unrestricted; `skills: {}` or empty/blank includes select nothing. Match flat source names with Go globs. Excludes require an include key; `include: ['*']` means everything before exclusions. New profiles without patterns are empty.
 
+## Extending profiles
+
+`extends` changes the rules above. Set it in the config YAML; no flag edits it:
+
+```yaml
+profiles:
+  base:
+    skills: {include: ['git__*', 'docs__*'], exclude: [git__release]}
+  laptop:
+    extends: [base]
+    skills: {include: ['frontend__*']}
+  server:
+    extends: [base]
+    skills: {include: [deploy, git__release], exclude: ['docs__*']}
+```
+
+- Start with every skill any base selects, add own `include`, then drop own `exclude`. A base's exclude narrows only that base, so a child can include the skill again.
+- A base with no `skills` key, itself or in its own bases, adds nothing. If all bases are silent, own `include` is the whole selection; with no `include` key, start from all skills. An explicit `skills: {}` makes a base non-silent. It selects nothing without `extends`, selects all skills if it extends only silent bases, and otherwise inherits the selection from its non-silent bases.
+- If another profile extends a silent base, give the base a `skills` list before removing skills from it or the removal will be refused.
+- `exclude` needs no `include` key.
+- A missing, unusable or cyclic base makes the child unusable; `profile show` gives the reason. Fix the YAML, or switch away if it is active.
+- Rename updates every `extends`. Delete refuses and lists dependent profiles that are usable or contain keys this version does not recognize.
+- `profile show` prints `skill (from base)` for inherited skills; JSON rows have `extends` and `origins`.
+
+## Editing and switching
+
 `edit` accepts `--description`, `--add-include`, `--remove-include`, `--add-exclude`, `--remove-exclude`; pattern flags repeat. `rename` follows the locally active name; `delete` refuses an active definition. Definition changes affecting active selection require a later sync.
 
 `use` accepts `--dry-run`, `--no-sync`, `--none`, `--allow-empty`, `--discard-edits`, `--json`. It syncs valid enabled merge/copy skill targets, excluding registered projects and every other resource kind. Profiles narrow target filters and metadata routing. Symlink-mode roots remain unchanged.
@@ -26,8 +52,8 @@ Reads/dry runs create no lock. Non-dry operations retain an empty local lock fil
 Start `skillshare ui -g`, or `skillshare ui -p` from the intended project.
 The Library's Profiles page creates, edits, renames and deletes definitions.
 Pattern edits use a server preview of selected flat names and unmatched patterns;
-an empty include is intentional, and an omitted skills section stays unrestricted
-until the user chooses specific skills. Failed saves retain the draft for retry.
+without `extends`, an empty include is intentional, and an omitted skills section
+stays unrestricted until the user chooses specific skills. Failed saves retain the draft for retry.
 
 List, card and tree skill selections offer Add to profile / Remove from profile.
 Folders expand to exact source flat names and overlapping selections deduplicate.

@@ -21,7 +21,7 @@ import PatternInput from '../targets/PatternInput';
 import { draftSkills, profileReason } from './profileView';
 
 const kindTitles = [
-  ['mcp', 'profileEdit.mcpServers'],
+  ['mcp', 'bundle.add.mcp'],
   ['hooks', 'hooks.title'],
   ['plugins', 'plugins.title'],
 ] as const;
@@ -446,7 +446,7 @@ export default function ProfileEditor({
                           {t('profileEdit.selectedCount', { count: entries.selected.length })}
                         </p>
                       )}
-                      <SelectionList selection={entries} empty={t('profileEdit.nothingSelected')} />
+                      <SelectionList selection={entries} empty={t('bundle.add.sum.none')} />
                       {kept.length > 0 && <RetainedNote bindings={kept} />}
                     </>
                   )}

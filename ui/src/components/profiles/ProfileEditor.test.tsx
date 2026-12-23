@@ -283,7 +283,7 @@ it('adds no section for a kind the profile does not restrict', async () => {
   });
   await mountProfiles('/profiles/work');
   const mcp = within(await screen.findByRole('region', { name: 'MCP servers' }));
-  expect(mcp.getByText('Nothing selected')).toBeInTheDocument();
+  expect(mcp.getByText('Nothing is selected.')).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Hooks' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Plugins' })).toBeNull();
 });

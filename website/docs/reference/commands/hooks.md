@@ -86,7 +86,7 @@ where removing the hook deletes that file. Hooks that are code (Pi, Oh My Pi,
 Amp, OpenCode) must be imported first. The dialog shows the file diff before
 anything is written and backs the file up; the hook stays unmanaged.
 
-Add, edit, import, enable, disable and remove leave native files unchanged unless `--sync`
+Add, edit, import, enable, disable and remove save source only unless `--sync`
 is supplied. Sync and restore always preview again before applying.
 `sync hooks` is the resource-only alias; `sync --all` includes hooks and checks
 native conflicts before other resources change. Its JSON output has a `hooks`

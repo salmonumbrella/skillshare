@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/profile"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -353,5 +355,24 @@ func TestApplyProjectRejectsUnknownRoot(t *testing.T) {
 	}
 	if _, err := s.ApplyProject(plan.Revision, filepath.Join(tmp, "nope")); !errors.Is(err, ErrUnknownProject) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestProfileKeepsProjectServersAndSwitches(t *testing.T) {
+	s, tmp := projectsService(t, projectsConfig)
+	applyProjects(t, s)
+	old := profile.Lookup
+	t.Cleanup(func() { profile.Lookup = old })
+	profile.Lookup = func(path, kind string) (func(string) bool, error) { return func(string) bool { return false }, nil }
+	applyProjects(t, s)
+	for file, want := range map[string]string{"projA/.cursor/mcp.json": "docs-server", "projB/opencode.json": `"enabled": false`} {
+		b, err := os.ReadFile(filepath.Join(tmp, file))
+		if err != nil || !strings.Contains(string(b), want) {
+			t.Fatal(string(b), err)
+		}
+	}
+	path := filepath.Join(tmp, ".cursor/mcp.json")
+	if b, _ := os.ReadFile(path); strings.Contains(string(b), "shared") {
+		t.Fatal(string(b))
 	}
 }

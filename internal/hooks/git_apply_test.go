@@ -231,7 +231,7 @@ func TestGitProjectsLinkedIdentityAndRegistration(t *testing.T) {
 		}
 	}
 	source.Projects[root] = source.Projects[linked]
-	if _, err := e.service.render(source); err == nil {
+	if _, err := e.service.render(source, nil); err == nil {
 		t.Fatal("two declarations sharing common directory must be rejected")
 	}
 }

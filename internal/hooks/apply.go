@@ -296,6 +296,9 @@ func (s *Service) PreviewMutation(m Mutation) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	if _, err := s.render(source, nil); err != nil {
+		return nil, err
+	}
 	return s.previewSource(source, replace, adopt)
 }
 
@@ -322,12 +325,10 @@ func (s *Service) Mutate(m Mutation, revision string, sync bool) (*Result, error
 	if err := source.problem(); sync && err != nil {
 		return nil, err
 	}
+	if _, err := s.render(source, nil); err != nil {
+		return nil, err
+	}
 	if !sync && revision == "" && !m.Adopt {
-		// Saving the source alone needs only definitions every scope can render; a
-		// blocked or unreadable native file must not stop it.
-		if _, err := s.render(source); err != nil {
-			return nil, err
-		}
 		if err := source.save(s.ProjectRoot != ""); err != nil {
 			return nil, err
 		}
@@ -887,7 +888,7 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 			return nil, fmt.Errorf("backup %s belongs to %s in %s, but %s now resolves to %s; use its former config_dir to restore", id, b.Target, oldDir, b.Target, dir)
 		}
 	}
-	d, err := s.render(source)
+	d, err := s.render(source, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -240,6 +240,11 @@ func TestProfiles_UnavailableAndRepair(t *testing.T) {
 			if err := os.WriteFile(f.config, []byte(text), 0644); err != nil {
 				t.Fatal(err)
 			}
+			for _, args := range [][]string{{"sync", "mcp"}, {"hooks", "sync"}, {"plugin", "sync"}} {
+				result := f.run(args[0], args[1], "--json")
+				result.AssertFailure(t)
+				result.AssertOutputContains(t, "unavailable")
+			}
 			f.run("sync", "--json").AssertFailure(t)
 			f.run("diff", "--json").AssertFailure(t)
 			f.run("status").AssertSuccess(t)
@@ -448,5 +453,126 @@ func TestProfileInheritedSwitch(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+	}
+}
+
+func TestProfileToolSwitch(t *testing.T) {
+	f := newProfileFixture(t, false, "copy")
+	f.sb.WriteConfig(f.sb.ReadFile(f.config) + `  work: {mcp: {include: [common]}, hooks: {include: [common]}}
+mcp:
+  targets: [claude]
+  servers:
+    common: {command: common}
+    remote: {command: remote}
+hooks:
+  entries:
+    common: {bindings: {claude: {events: {Stop: [{hooks: [{type: command, command: echo common}]}]}}}}
+    remote: {bindings: {claude: {events: {Stop: [{hooks: [{type: command, command: echo remote}]}]}}}}
+`)
+	for _, name := range []string{"--none", "work"} {
+		f.run("profile", "use", name).AssertSuccess(t)
+		f.run("sync", "--all").AssertSuccess(t)
+		for _, file := range []string{".claude.json", ".claude/settings.json"} {
+			b, err := os.ReadFile(filepath.Join(f.sb.Home, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for key, want := range map[string]bool{"common": true, "remote": name == "--none"} {
+				if strings.Contains(string(b), key) != want {
+					t.Fatalf("%s %s: %s", name, file, b)
+				}
+			}
+		}
+	}
+}
+
+func TestProfilePluginSwitchHints(t *testing.T) {
+	f := newProfileFixture(t, false, "copy")
+	f.sb.WriteConfig(strings.Replace(f.sb.ReadFile(f.config), "targets:\n", "targets:\n  claude-work: {agent: claude, config_dir: "+filepath.Join(f.sb.Home, "work")+"}\n", 1) + `  work: {plugins: {include: [one]}, hooks: {include: [mine]}, mcp: {include: [docs]}}
+mcp:
+  targets: [claude]
+  servers:
+    docs: {command: docs}
+hooks:
+  entries:
+    mine: {bindings: {claude-work: {events: {Stop: [{hooks: [{type: command, command: echo work}]}]}}}}
+plugins:
+  packages:
+    one: {bindings: {cursor: {id: one}}}
+    two: {bindings: {cursor: {id: two}}}
+`)
+	show := f.run("profile", "show", "work")
+	show.AssertSuccess(t)
+	show.AssertOutputContains(t, `  custom: 2 selected
+  MCP servers: 1 selected
+    docs
+  Hooks: 1 selected
+    mine
+  Plugins: 1 selected
+    one
+    two/cursor has no source and cannot be left out`)
+	if strings.Contains(show.Stdout+show.Stderr, "one/cursor has no source") {
+		t.Error("warned about selected plugin")
+	}
+	use := f.run("profile", "use", "work", "--no-sync")
+	use.AssertSuccess(t)
+	use.AssertOutputContains(t, "skillshare sync --all --plugins -g")
+
+	f.run("profile", "use", "work").AssertSuccess(t)
+	f.run("profile", "use", "work", "--no-sync").AssertSuccess(t)
+	if err := os.WriteFile(filepath.Join(f.target, "alpha", "SKILL.md"), []byte("authored edit"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	partial := f.run("profile", "use", "b")
+	partial.AssertFailure(t)
+	partial.AssertOutputContains(t, "skillshare sync --all --plugins -g")
+
+	project := newProfileFixture(t, true, "copy")
+	project.sb.WriteProjectConfig(project.root, project.sb.ReadFile(project.config)+`  work: {mcp: {include: [a]}}
+mcp:
+  targets: [opencode]
+  servers:
+    a: {command: a}
+`)
+	use = project.run("profile", "use", "work", "--no-sync")
+	use.AssertSuccess(t)
+	use.AssertOutputContains(t, "skillshare sync --all -p")
+}
+
+func TestProfileExcludedImport(t *testing.T) {
+	f := newProfileFixture(t, false, "copy")
+	f.sb.WriteConfig(f.sb.ReadFile(f.config) + `  work: {mcp: {include: [a]}, hooks: {include: [a]}}
+mcp:
+  targets: [claude]
+  servers:
+    a: {command: a}
+`)
+	f.sb.WriteFile(filepath.Join(f.sb.Home, ".claude.json"), `{"mcpServers":{"mine":{"command":"mine"}}}`)
+	f.sb.WriteFile(filepath.Join(f.sb.Home, ".claude", "settings.json"), `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo native"}]}]}}`)
+	f.run("profile", "use", "work").AssertSuccess(t)
+
+	path := filepath.Join(f.sb.Home, ".claude.json")
+	before := f.sb.ReadFile(path)
+	f.run("mcp", "import", "mine", "--from", "claude", "--no-tui").AssertSuccess(t)
+	if !strings.Contains(f.sb.ReadFile(f.config), "mine") || f.sb.ReadFile(path) != before {
+		t.Fatal("import must save the source and leave the native entry alone")
+	}
+	unknown := f.run("sync", "mcp", "--replace-entry", "claude:unknown")
+	unknown.AssertFailure(t)
+	unknown.AssertOutputContains(t, "conflict resolution does not refer to a selected MCP entry")
+	f.run("sync", "mcp", "--replace-entry", "claude:mine").AssertSuccess(t)
+	if !strings.Contains(f.sb.ReadFile(path), `"mine"`) {
+		t.Fatal("replace removed unmanaged entry")
+	}
+	f.run("hooks", "import", "mine", "--from", "claude").AssertSuccess(t)
+	// Once owned, an edited entry needs explicit replacement to be removed.
+	f.run("profile", "use", "--none").AssertSuccess(t)
+	f.run("sync", "--all").AssertSuccess(t)
+	f.sb.WriteFile(path, `{"mcpServers":{"mine":{"command":"edited"},"a":{"command":"a"}}}`)
+	f.run("profile", "use", "work").AssertSuccess(t)
+	f.run("sync", "mcp").AssertFailure(t)
+	f.run("sync", "mcp", "--replace-entry", "claude:mine").AssertSuccess(t)
+	if strings.Contains(f.sb.ReadFile(path), `"mine"`) {
+		t.Fatal("replace kept excluded managed entry")
 	}
 }

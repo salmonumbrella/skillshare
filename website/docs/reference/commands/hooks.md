@@ -56,9 +56,12 @@ skillshare hooks external remove --file 'moshi-hooks*'
 
 Without a subcommand, `hooks` lists entries. `add` and `edit` read an Entry JSON
 or YAML document from `--file`. Import without a name lists candidates, one per
-Agent event or file; choose one name to save. Saving an import takes over the
-registrations it read in place: the next sync adopts them without `--replace`,
-and events you did not import stay unmanaged. When importing directly from a
+Agent event or file; choose one name to save. Saving an import records ownership of
+the registrations it read in place, even when the active profile leaves the
+hook out. Events you did not import stay unmanaged. For a left-out hook,
+`import --sync` can write it, and the next ordinary hook sync removes it.
+
+When importing directly from a
 target's native folder (without `--file`), flat code files (Pi, Oh My Pi, Amp,
 OpenCode) and Copilot hook files write `skillshare-NAME` on sync and retire the
 imported original file after taking a backup (an existing `skillshare-NAME`
@@ -197,6 +200,7 @@ rules with the hooks each one ignores; removing a rule asks first.
 Declarations live in `hooks.entries` in the selected Skillshare config. A name
 identifies one entry; its `bindings` select receiving Agents and contain their
 native definitions. An empty bindings map keeps the entry in Skillshare only.
+An active [profile](/docs/reference/commands/profile#kinds) can limit which entries sync on this machine.
 
 ```yaml
 hooks:

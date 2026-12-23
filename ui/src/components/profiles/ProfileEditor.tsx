@@ -1,9 +1,16 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { api, type ProfileDefinition, type ProfilePreviewResult } from '../../api/client';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  api,
+  type ProfileDefinition,
+  type ProfileKindPreview,
+  type ProfilePreviewResult,
+} from '../../api/client';
+import { pluginsApi, targetMap } from '../../api/plugins';
 import { useT } from '../../i18n';
 import { invalidate } from '../../lib/queryEvents';
+import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import ConfirmDialog from '../ConfirmDialog';
@@ -12,6 +19,98 @@ import { Input } from '../Input';
 import SyncPreviewModal from '../SyncPreviewModal';
 import PatternInput from '../targets/PatternInput';
 import { draftSkills, profileReason } from './profileView';
+
+const kindTitles = [
+  ['mcp', 'bundle.add.mcp'],
+  ['hooks', 'hooks.title'],
+  ['plugins', 'plugins.title'],
+] as const;
+
+/** A translated sentence with code names at its placeholder, each kept left to right. */
+function NamesSentence({ text, names }: { text: string; names: ReactNode[] }) {
+  const [before, after] = text.split(/\{\w+\}/);
+  return (
+    <span>
+      {before}
+      {names.map((name, i) => (
+        <Fragment key={i}>
+          {i > 0 && ', '}
+          <bdi dir="ltr">{name}</bdi>
+        </Fragment>
+      ))}
+      {after}
+    </span>
+  );
+}
+
+/** Bindings are `plugin/target`, where the target is an app or an account's name. */
+function RetainedNote({ bindings }: { bindings: string[] }) {
+  const t = useT();
+  // Only for the apps' names, so the Agents are not asked.
+  const { data } = useQuery({
+    queryKey: queryKeys.pluginPackages,
+    queryFn: () => pluginsApi.list(false),
+  });
+  const apps = targetMap(data?.targetDefinitions);
+  return (
+    <div className="ss-note inf [overflow-wrap:anywhere]">
+      <NamesSentence
+        text={t('profileEdit.retained')}
+        names={bindings.map((binding) => {
+          const slash = binding.lastIndexOf('/');
+          const target = binding.slice(slash + 1);
+          return (
+            <>
+              <span className="font-mono">{binding.slice(0, slash)}</span> (
+              {apps[target]?.label ?? target})
+            </>
+          );
+        })}
+      />
+    </div>
+  );
+}
+
+function SelectionList({
+  selection: { selected, origins, unmatched },
+  empty,
+}: {
+  selection: Pick<ProfileKindPreview, 'selected' | 'origins' | 'unmatched'>;
+  empty: string;
+}) {
+  const t = useT();
+  return (
+    <>
+      {selected.length > 0 ? (
+        // Five rows fit whole; past that the cap ends inside a row, so the list reads as scrollable.
+        <div className={`ss-list ${selected.length > 5 ? 'max-h-72 overflow-y-auto' : ''}`}>
+          {selected.map((name) => (
+            <div key={name} className="ss-r text-sm">
+              <span className="min-w-0 flex-1 break-all font-mono">{name}</span>
+              {Object.hasOwn(origins, name) && (
+                <span className="ss-tag">{t('profileEdit.fromBase', { name: origins[name] })}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-ink-3">{empty}</p>
+      )}
+      {unmatched.length > 0 && (
+        <div className="ss-note warn [overflow-wrap:anywhere]">
+          <NamesSentence
+            text={t('profileEdit.unmatched')}
+            names={unmatched.map((pattern) => (
+              <span key={pattern} className="font-mono">
+                {pattern}
+              </span>
+            ))}
+          />
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function ProfileEditor({
   profile,
@@ -170,6 +269,11 @@ export default function ProfileEditor({
     }
   };
 
+  const [beforeConfig, afterConfig] = t('profileEdit.configHint', {
+    sync: t('layout.nav.sync'),
+    plugins: t('plugins.title'),
+  }).split('{config}');
+
   // True whether or not a base says anything about skills, which the list response cannot tell.
   const extendsLine = bases && (
     <p className="text-sm text-ink-3">{t('profileEdit.extends', { names: bases })}</p>
@@ -297,7 +401,7 @@ export default function ProfileEditor({
           </div>
         </div>
         {editable && (
-          <div className="rp !flex-none md:!flex-1">
+          <div className="rp !flex-none md:!flex-1 flex flex-col gap-5">
             <section aria-label={t('profileEdit.selected')} className="flex flex-col gap-2">
               <h2 className="ss-h2">{t('profileEdit.selected')}</h2>
               {previewing && (
@@ -309,29 +413,46 @@ export default function ProfileEditor({
                   <p className="text-xs text-ink-3">
                     {t('profiles.count', { count: preview.selected.length })}
                   </p>
-                  <div className="ss-list max-h-64 overflow-y-auto">
-                    {preview.selected.map((skill) => (
-                      <div key={skill} className="ss-r text-sm">
-                        <span className="min-w-0 flex-1 break-all font-mono">{skill}</span>
-                        {Object.hasOwn(preview.origins, skill) && (
-                          <span className="ss-tag">
-                            {t('profileEdit.fromBase', { name: preview.origins[skill] })}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  {preview.selected.length === 0 && (
-                    <p className="text-sm text-ink-3">{t('profileEdit.noneSelected')}</p>
-                  )}
-                  {preview.unmatched.length > 0 && (
-                    <div className="ss-note warn">
-                      {t('profileEdit.unmatched', { patterns: preview.unmatched.join(', ') })}
-                    </div>
-                  )}
+                  <SelectionList selection={preview} empty={t('profileEdit.noneSelected')} />
                 </>
               )}
             </section>
+            {preview?.kinds && (
+              // Closer to the sections it introduces than to the skills list above.
+              <p className="-mb-2 text-xs text-ink-3">
+                {beforeConfig}
+                <Link to="/config" className="text-link underline">
+                  {t('layout.nav.settings')} › {t('settings.tab.files')}
+                </Link>
+                {afterConfig}
+              </p>
+            )}
+            {kindTitles.map(([kind, title]) => {
+              const entries = preview?.kinds?.[kind];
+              if (!entries) return null;
+              // Only a left-out plugin is kept for having no source; a selected one stays anyway.
+              const kept = (entries.retained ?? []).filter(
+                (binding) => !entries.selected.includes(binding.slice(0, binding.lastIndexOf('/'))),
+              );
+              return (
+                <section key={kind} aria-label={t(title)} className="flex flex-col gap-2">
+                  <h2 className="ss-h2">{t(title)}</h2>
+                  {entries.error ? (
+                    <div className="ss-note bad [overflow-wrap:anywhere]">{entries.error}</div>
+                  ) : (
+                    <>
+                      {entries.selected.length > 0 && (
+                        <p className="text-xs text-ink-3">
+                          {t('profileEdit.selectedCount', { count: entries.selected.length })}
+                        </p>
+                      )}
+                      <SelectionList selection={entries} empty={t('bundle.add.sum.none')} />
+                      {kept.length > 0 && <RetainedNote bindings={kept} />}
+                    </>
+                  )}
+                </section>
+              );
+            })}
           </div>
         )}
       </div>

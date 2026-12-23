@@ -3,6 +3,7 @@ package hooks
 import (
 	"os"
 	"path/filepath"
+	"skillshare/internal/profile"
 	"strings"
 	"testing"
 )
@@ -119,6 +120,16 @@ func TestAccountSymlinkToDefaultHomeRefused(t *testing.T) {
 	_, err := e.service.PreviewMutation(Mutation{Name: "k", Entry: accountEntry(t, "codex", "codex-2")})
 	if err == nil || !strings.Contains(err.Error(), "hooks: codex and codex-2 both write") {
 		t.Fatalf("%v", err)
+	}
+	old := profile.Lookup
+	t.Cleanup(func() { profile.Lookup = old })
+	profile.Lookup = func(path, kind string) (func(string) bool, error) { return func(string) bool { return false }, nil }
+	m := Mutation{Name: "k", Entry: accountEntry(t, "codex", "codex-2")}
+	if _, err := e.service.PreviewMutation(m); err == nil || !strings.Contains(err.Error(), "both write") {
+		t.Errorf("left-out preview: %v", err)
+	}
+	if _, err := e.service.Mutate(m, "", false); err == nil || !strings.Contains(err.Error(), "both write") {
+		t.Errorf("left-out save: %v", err)
 	}
 }
 

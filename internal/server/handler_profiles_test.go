@@ -904,3 +904,34 @@ func TestProfilesAPI_PreviewUnavailable(t *testing.T) {
 		}
 	}
 }
+
+func TestProfilesAPI_KindPreview(t *testing.T) {
+	f := newProfileRouteFixture(t, false)
+	raw, err := os.ReadFile(f.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = append(raw, `  base: {mcp: {include: [common, missing]}, hooks: {include: [absent]}, plugins: {include: []}}
+  server: {extends: [base], mcp: {include: [remote]}}
+mcp:
+  targets: [claude]
+  servers:
+    common: {command: common}
+    remote: {command: remote}
+`...)
+	if err = os.WriteFile(f.path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	before := profileRouteTree(t, f.roots)
+	rr := projectRequest(t, f.server, http.MethodPost, "/api/profiles/preview", `{"name":"server"}`)
+	var out struct {
+		Kinds map[string]profileapply.KindPreview
+	}
+	if err = json.Unmarshal(rr.Body.Bytes(), &out); err != nil || rr.Code != 200 || !maps.Equal(before, profileRouteTree(t, f.roots)) {
+		t.Fatal(rr.Body.String(), err)
+	}
+	m := out.Kinds["mcp"]
+	if !slices.Equal(m.Selected, []string{"common", "remote"}) || m.Origins["common"] != "base" || !slices.Equal(m.Unmatched, []string{"missing"}) || !slices.Equal(out.Kinds["hooks"].Unmatched, []string{"absent"}) || out.Kinds["plugins"].Selected == nil {
+		t.Fatal(rr.Body.String())
+	}
+}

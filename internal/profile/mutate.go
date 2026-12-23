@@ -130,7 +130,7 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 		change.Changed = m.Op == "create" || !equalNodes(node, copy)
 		change.NeedsSync = change.Changed && catalog.dependsOn(active, m.Name)
 	case "add-skills", "remove-skills":
-		if m.Op == "remove-skills" && d.Skills == nil && len(d.bases) == 0 {
+		if m.Op == "remove-skills" && d.Skills == nil && len(d.bases["skills"]) == 0 {
 			if children := catalog.dependents(m.Name); len(children) > 0 {
 				return nil, change, fmt.Errorf("cannot remove skills from profile %q because it is extended by %s; give %q a skills list first", m.Name, strings.Join(children, ", "), m.Name)
 			}

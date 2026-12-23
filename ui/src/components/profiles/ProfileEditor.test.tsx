@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ProfileDefinition, ProfilePreviewResult } from '../../api/client';
+import { pluginsApi, type PluginInventory } from '../../api/plugins';
 import { definition, mountProfiles, profileFixtures } from '../../test/profileFixtures';
 
 afterEach(() => {
@@ -234,4 +235,54 @@ it.each<[string, ProfileDefinition['skills'], object, boolean?]>([
       ...saved,
     }),
   );
+});
+
+it.each([false, true])('shows only restricted kinds, empty MCP selection=%s', async (empty) => {
+  const f = profileFixtures(false, [definition('server', { extends: ['base'], skills: null })]);
+  f.preview.mockResolvedValue({
+    origins: {},
+    selected: ['alpha'],
+    unmatched: [],
+    kinds: empty
+      ? { mcp: { selected: [], origins: {}, unmatched: [] } }
+      : {
+          mcp: {
+            selected: ['sentry'],
+            origins: { sentry: 'base' },
+            unmatched: ['missing-*'],
+          },
+          hooks: { selected: [], origins: {}, unmatched: [], error: 'hooks must be a mapping' },
+          plugins: {
+            selected: ['demo'],
+            origins: {},
+            unmatched: [],
+            retained: ['demo/cursor', 'legacy/cursor', 'legacy/work'],
+          },
+        },
+  });
+  vi.spyOn(pluginsApi, 'list').mockResolvedValue({
+    targetDefinitions: [{ target: 'cursor', label: 'Cursor' }],
+  } as unknown as PluginInventory);
+  await mountProfiles('/profiles/server');
+
+  const mcp = within(await screen.findByRole('region', { name: 'MCP servers' }));
+  if (empty) {
+    expect(mcp.getByText('Nothing is selected.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Hooks' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Plugins' })).toBeNull();
+    return;
+  }
+  expect(mcp.getByText('Selected: 1')).toBeInTheDocument();
+  expect(mcp.getByText('sentry').nextElementSibling).toHaveTextContent('from base');
+  expect(mcp.getByText('missing-*').closest('.ss-note')).toHaveTextContent(
+    'Unmatched patterns: missing-*',
+  );
+
+  const hooks = within(screen.getByRole('region', { name: 'Hooks' }));
+  expect(hooks.getByText('hooks must be a mapping')).toBeInTheDocument();
+  expect(hooks.queryByText(/selected/i)).toBeNull();
+
+  const plugins = within(screen.getByRole('region', { name: 'Plugins' }));
+  const note = plugins.getByText(/^Not uninstalled although this profile leaves them out/);
+  await waitFor(() => expect(note).toHaveTextContent(/: legacy \(Cursor\), legacy \(work\)$/));
 });

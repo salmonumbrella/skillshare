@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"skillshare/internal/config"
 	"skillshare/internal/utils"
 )
 
@@ -14,6 +15,17 @@ type Account struct {
 	CLI   string `json:"cli,omitempty"`
 	Agent string `json:"agent"`
 	Dir   string `json:"configDir"`
+}
+
+// AccountsFromConfig returns the global targets with their own native config homes.
+func AccountsFromConfig(cfg *config.Config) map[string]Account {
+	accounts := map[string]Account{}
+	for name, target := range cfg.Targets {
+		if target.Agent != "" && target.ConfigDir != "" {
+			accounts[name] = Account{Agent: target.Agent, Dir: target.ConfigDir, CLI: target.CLI}
+		}
+	}
+	return accounts
 }
 
 var accountAgents = []string{"claude", "codex", "opencode", "pi", "omp", "muse"}

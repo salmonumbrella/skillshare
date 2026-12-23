@@ -59,6 +59,10 @@ changes the shared config. Removing the target or package drops it too; when
 another machine removes it from the shared config, this machine drops it on its
 next sync or other change.
 
+To choose plugins for a machine by name, use a
+[profile](/docs/reference/commands/profile#kinds). The next `sync plugins` uninstalls a
+plugin the active profile leaves out, even when its target is enabled here.
+
 ## Commands
 
 | Command | Behavior |

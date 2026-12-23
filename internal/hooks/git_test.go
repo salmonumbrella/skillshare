@@ -46,7 +46,7 @@ func TestGitHooksFileDecisions(t *testing.T) {
 			must(t, err)
 			source, err := LoadSource(e.config)
 			must(t, err)
-			d, err := e.service.render(source)
+			d, err := e.service.render(source, nil)
 			must(t, err)
 			var w gitWant
 			for _, v := range d.git {
@@ -386,12 +386,12 @@ func TestGitRender(t *testing.T) {
 	}
 	a := *entry(t, gitEntry)
 	source := &Source{ConfigPath: e.config, Entries: map[string]Entry{"a": a, "b": a}}
-	if _, err := e.service.render(source); err == nil || !strings.Contains(err.Error(), "two hooks define hook.check") {
+	if _, err := e.service.render(source, nil); err == nil || !strings.Contains(err.Error(), "two hooks define hook.check") {
 		t.Fatalf("duplicate name: %v", err)
 	}
 	b := *entry(t, strings.ReplaceAll(gitEntry, `"check":`, `"zed":`))
 	source.Entries = map[string]Entry{"a": b, "z": a}
-	d, err := e.service.render(source)
+	d, err := e.service.render(source, nil)
 	must(t, err)
 	for _, w := range d.git {
 		if strings.Index(string(w.content), `[hook "zed"]`) > strings.Index(string(w.content), `[hook "check"]`) {

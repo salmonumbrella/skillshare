@@ -17,17 +17,13 @@
         "properties": {
           "extends": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$", "not": {"const": "none"}}},
           "description": {"type": "string", "pattern": "^[^\\r\\n]*$"},
-          "skills": {
-            "type": ["object", "null"],
-            "additionalProperties": false,
-            "properties": {
-              "include": {"type": "array", "items": {"type": "string"}},
-              "exclude": {"type": "array", "items": {"type": "string"}}
-            }
-          }
+          "skills": {"$ref": "#/$defs/profileSelection"},
+          "mcp": {"$ref": "#/$defs/profileSelection"},
+          "hooks": {"$ref": "#/$defs/profileSelection"},
+          "plugins": {"$ref": "#/$defs/profileSelection"}
         },
         "if": {"required": ["extends"], "properties": {"extends": {"minItems": 1}}},
-        "else": {"properties": {"skills": {"dependentRequired": {"exclude": ["include"]}}}}
+        "else": {"properties": {"skills": {"dependentRequired": {"exclude": ["include"]}}, "mcp": {"dependentRequired": {"exclude": ["include"]}}, "hooks": {"dependentRequired": {"exclude": ["include"]}}, "plugins": {"dependentRequired": {"exclude": ["include"]}}}}
       }
     },
     "mcp": {"$ref": "mcp.schema.json#/$defs/globalConfiguration"},
@@ -364,6 +360,14 @@
     }
   },
   "$defs": {
+    "profileSelection": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "include": {"type": "array", "items": {"type": "string"}},
+        "exclude": {"type": "array", "items": {"type": "string"}}
+      }
+    },
     "managedProject": {
       "type": "object",
       "additionalProperties": false,

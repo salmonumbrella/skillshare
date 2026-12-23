@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"skillshare/internal/profile"
 	"slices"
 	"strings"
 )
@@ -254,13 +255,13 @@ func (s *Service) previewSource(source *Source) (*Plan, error) {
 // global source's projects land in the same map, so one plan, one revision and one ledger
 // owner cover every root: separate plans would each read the others' entries as leftovers.
 func (s *Service) render(source *Source) (map[fileKey]map[string]map[string]any, error) {
-	desired, _, err := s.renderWithRoots(source)
+	desired, _, err := s.renderWithRoots(source, nil)
 	return desired, err
 }
 
 // renderWithRoots records each entry's actual scope, even when global and project
 // outputs share a file. An empty root is global; older ledger records have no root.
-func (s *Service) renderWithRoots(source *Source) (map[fileKey]map[string]map[string]any, map[string]string, error) {
+func (s *Service) renderWithRoots(source *Source, selected func(string) bool) (map[fileKey]map[string]map[string]any, map[string]string, error) {
 	desired := map[fileKey]map[string]map[string]any{}
 	roots := map[string]string{}
 	if err := source.check(); err != nil {
@@ -276,6 +277,9 @@ func (s *Service) renderWithRoots(source *Source) (map[fileKey]map[string]map[st
 		}
 	}
 	servers := source.globalServers()
+	if selected != nil {
+		maps.DeleteFunc(servers, func(name string, s Server) bool { return !s.Disabled && !selected(name) })
+	}
 	if s.ProjectRoot != "" {
 		// A project's own config cannot see the global one, so only the Agents' limits apply.
 		servers = followingSwitches(servers, source.Targets, nil)
@@ -289,7 +293,7 @@ func (s *Service) renderWithRoots(source *Source) (map[fileKey]map[string]map[st
 		if err := scoped.renderScope(desired, roots, followingSwitches(project.servers, project.defaults, source), project.defaults); err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", project.root, err)
 		}
-		if err := scoped.renderGlobalOverrides(desired, roots, source); err != nil {
+		if err := scoped.renderGlobalOverrides(desired, roots, source, selected); err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", project.root, err)
 		}
 	}
@@ -299,11 +303,11 @@ func (s *Service) renderWithRoots(source *Source) (map[fileKey]map[string]map[st
 // renderGlobalOverrides adds what the scope's root changes in global servers: Pi's project
 // entry without command, url or type, which keeps the global server's connection and
 // changes its exposure. Only where Pi loads the global server and the root uses Pi.
-func (s *Service) renderGlobalOverrides(desired map[fileKey]map[string]map[string]any, roots map[string]string, source *Source) error {
+func (s *Service) renderGlobalOverrides(desired map[fileKey]map[string]map[string]any, roots map[string]string, source *Source, selected func(string) bool) error {
 	project := source.Projects[s.ProjectRoot]
 	for _, name := range sortedKeys(project.Overrides) {
 		server, ok := source.globalServer(name)
-		if !ok || !source.overrideReachesPi(s.ProjectRoot, name) {
+		if !ok || (selected != nil && !selected(name)) || !source.overrideReachesPi(s.ProjectRoot, name) {
 			continue
 		}
 		entry := piGlobalEntry(project.Overrides[name].apply(server))
@@ -633,7 +637,11 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			p.Notices = append(p.Notices, fmt.Sprintf("%s points at the config_dir of target %s; %s syncs %s instead", AccountEnv[agent], account, agent, path))
 		}
 	}
-	desired, renderedRoots, err := s.renderWithRoots(source)
+	selected, err := profile.Lookup(source.ConfigPath, "mcp")
+	if err != nil {
+		return nil, err
+	}
+	desired, renderedRoots, err := s.renderWithRoots(source, selected)
 	if err != nil {
 		return nil, err
 	}
@@ -667,12 +675,17 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 	// After the files are known, so stopping to manage a server keeps the revision of removing it.
 	source.forget(state, s.ProjectRoot)
 	maps.Copy(state.Entries, parked)
+	proposalServers := source.Servers
+	if selected != nil {
+		proposalServers = maps.Clone(source.Servers)
+		maps.DeleteFunc(proposalServers, func(name string, s Server) bool { return !s.Shared() && !s.Disabled && !selected(name) })
+	}
 	proposal, _ := json.Marshal(struct {
 		Servers     map[string]Server
 		Targets     []string
 		Resolutions []Resolution
 		Projects    map[string]Project
-	}{source.Servers, source.Targets, resolutions, source.Projects})
+	}{proposalServers, source.Targets, resolutions, source.Projects})
 	revision := digest(source.configBytes) + digest(source.bytes) + digest(stateBytes) + digest(proposal)
 	// Claude's local scope is per project, so look it up by the project file it shadows.
 	local := map[string]map[string]any{}
@@ -922,8 +935,17 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 	if endpointless {
 		p.Notices = append(p.Notices, OpenCodeSwitchNotice)
 	}
-	for _, found := range matched {
-		if !found {
+	for key, found := range matched {
+		if found {
+			continue
+		}
+		target, name, _ := strings.Cut(key, "\x00")
+		server, listed := source.Servers[name]
+		targets := server.Targets
+		if targets == nil {
+			targets = source.Targets
+		}
+		if !listed || selected == nil || selected(name) || !slices.Contains(targets, target) {
 			return nil, fmt.Errorf("conflict resolution does not refer to a selected MCP entry")
 		}
 	}

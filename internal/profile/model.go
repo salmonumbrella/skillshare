@@ -22,7 +22,8 @@ type SkillSelection struct {
 type Definition struct {
 	Name, Description string
 	Extends           []string
-	bases             []Definition
+	bases             map[string][]Definition
+	other             map[string]*SkillSelection
 	Skills            *SkillSelection
 	Usable            bool
 	Reason            string
@@ -42,36 +43,39 @@ type SelectionPreview struct {
 
 // Preview lists the selected names and include patterns that match no name.
 func Preview(d Definition, names []string) (SelectionPreview, error) {
+	return d.Preview("skills", names)
+}
+func (d Definition) Preview(kind string, names []string) (SelectionPreview, error) {
 	result := SelectionPreview{Origins: map[string]string{}}
 	if !d.Usable {
 		return result, fmt.Errorf("profile %q is unusable: %s", d.Name, d.Reason)
 	}
 	for _, name := range names {
-		if selected, origin := d.decision(name, map[string]selection{}); selected {
+		if selected, origin := d.decision(kind, name); selected {
 			if origin != "" && origin != d.Name {
 				result.Origins[name] = origin
 			}
 			result.Selected = append(result.Selected, name)
 		}
 	}
-	err := d.collectUnmatched(d.Name, names, map[string]bool{}, &result)
+	err := d.collectUnmatched(kind, d.Name, names, map[string]bool{}, &result)
 	return result, err
 }
 
-func (d Definition) collectUnmatched(root string, names []string, visited map[string]bool, result *SelectionPreview) error {
+func (d Definition) collectUnmatched(kind, root string, names []string, visited map[string]bool, result *SelectionPreview) error {
 	if visited[d.Name] {
 		return nil
 	}
 	visited[d.Name] = true
-	for _, base := range d.bases {
-		if err := base.collectUnmatched(root, names, visited, result); err != nil {
+	for _, base := range d.bases[kind] {
+		if err := base.collectUnmatched(kind, root, names, visited, result); err != nil {
 			return err
 		}
 	}
-	if d.Skills == nil {
+	if d.selection(kind) == nil {
 		return nil
 	}
-	include, exclude, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
+	include, exclude, err := pattern.Normalize(d.selection(kind).Include, d.selection(kind).Exclude)
 	if err != nil {
 		return err
 	}
@@ -107,18 +111,23 @@ func ValidateDefinition(d Definition) error {
 	if strings.ContainsAny(d.Description, "\r\n") {
 		return fmt.Errorf("profile %q: description must be one line", d.Name)
 	}
-	if d.Skills == nil {
-		return nil
+	for _, kind := range kinds {
+		sel := d.selection(kind)
+		if sel == nil {
+			continue
+		}
+		if len(d.Extends) == 0 && sel.ExcludePresent && !sel.IncludePresent {
+			return fmt.Errorf("profile %q: %s exclude requires an include; add include: [\"*\"]", d.Name, kind)
+		}
+		if _, _, err := pattern.Normalize(sel.Include, sel.Exclude); err != nil {
+			return err
+		}
 	}
-	if len(d.Extends) == 0 && d.Skills.ExcludePresent && !d.Skills.IncludePresent {
-		return fmt.Errorf("profile %q: exclude requires an include; add include: [\"*\"]", d.Name)
-	}
-	_, _, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
-	return err
+	return nil
 }
 
 func (d Definition) Selects(name string) bool {
-	selected, _ := d.decision(name, map[string]selection{})
+	selected, _ := d.decision("skills", name)
 	return selected
 }
 
@@ -128,38 +137,54 @@ type selection struct {
 }
 
 // The first base that selects a name decides its origin.
-func (d Definition) decision(name string, memo map[string]selection) (bool, string) {
+func (d Definition) decision(kind, name string) (bool, string) {
+	return d.decide(kind, name, map[string]selection{})
+}
+
+func (d Definition) decide(kind, name string, memo map[string]selection) (bool, string) {
 	if prior, ok := memo[d.Name]; ok {
 		return prior.selected, prior.origin
 	}
-	selected, origin := d.evaluate(name, memo)
+	selected, origin := d.evaluate(kind, name, memo)
 	memo[d.Name] = selection{selected, origin}
 	return selected, origin
 }
 
-func (d Definition) evaluate(name string, memo map[string]selection) (bool, string) {
+func (d Definition) evaluate(kind, name string, memo map[string]selection) (bool, string) {
 	if !d.Usable {
 		return false, ""
 	}
-	if d.Skills != nil {
-		include, exclude, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
+	if d.selection(kind) != nil {
+		include, exclude, err := pattern.Normalize(d.selection(kind).Include, d.selection(kind).Exclude)
 		if _, blocked := pattern.FirstMatch(name, exclude); err != nil || blocked {
 			return false, ""
 		}
 		if _, own := pattern.FirstMatch(name, include); own {
 			return true, d.Name
 		}
-		if len(d.bases) == 0 {
-			return len(d.Extends) > 0 && !d.Skills.IncludePresent, d.Name
+		if len(d.bases[kind]) == 0 {
+			return len(d.Extends) > 0 && !d.selection(kind).IncludePresent, d.Name
 		}
 	}
-	if len(d.bases) == 0 {
+	if len(d.bases[kind]) == 0 {
 		return true, ""
 	}
-	for _, base := range d.bases {
-		if selected, origin := base.decision(name, memo); selected {
+	for _, base := range d.bases[kind] {
+		if selected, origin := base.decide(kind, name, memo); selected {
 			return true, origin
 		}
 	}
 	return false, ""
+}
+
+var kinds = []string{"skills", "mcp", "hooks", "plugins"}
+
+func (d Definition) selection(kind string) *SkillSelection {
+	if kind == "skills" {
+		return d.Skills
+	}
+	return d.other[kind]
+}
+func (d Definition) Restricts(kind string) bool {
+	return d.selection(kind) != nil || len(d.bases[kind]) > 0
 }

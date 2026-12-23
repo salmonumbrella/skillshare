@@ -304,7 +304,7 @@ func TestProfileBrokenBases(t *testing.T) {
 			t.Fatal(d)
 		}
 	}
-	n := section(t, "profiles: {child: {extends: [base]}, base: {mcp: {}}}")
+	n := section(t, "profiles: {child: {extends: [base]}, base: {future: {}}}")
 	if Parse(n).Definitions["child"].Usable || ValidateSection(n) != nil {
 		t.Fatal(Parse(n))
 	}
@@ -357,9 +357,27 @@ func TestDeleteBaseOfUnknownChild(t *testing.T) {
 	}
 }
 
+func TestProfileKinds(t *testing.T) {
+	c := Parse(section(t, `profiles:
+  base: {mcp: {include: [one, missing]}, hooks: {include: [two]}, plugins: {include: [three]}}
+  child: {extends: [base], mcp: {include: [missing, two]}, hooks: {exclude: [two]}}
+  broken: {plugins: {exclude: [one]}}
+`))
+	d := c.Definitions["child"]
+	if !d.Selects("anything") || c.Definitions["broken"].Usable {
+		t.Fatal(c)
+	}
+	for kind, want := range map[string][]string{"mcp": {"one", "two"}, "hooks": {}, "plugins": {"three"}} {
+		p, err := d.Preview(kind, []string{"one", "two", "three"})
+		if err != nil || !slices.Equal(p.Selected, want) || kind == "mcp" && (p.Origins["one"] != "base" || !slices.Equal(p.Unmatched, []string{"missing"})) || kind == "plugins" && p.Origins["three"] != "base" {
+			t.Fatal(kind, p, err)
+		}
+	}
+}
+
 func TestRemoveSkillsSilentBase(t *testing.T) {
-	n := section(t, "profiles: {empty: {}, base: {extends: [empty]}, child: {extends: [base], skills: {include: [a]}}}")
-	for name, child := range map[string]string{"empty": "base", "base": "child"} {
+	n := section(t, "profiles: {servers: {mcp: {include: [x]}}, base: {extends: [servers]}, child: {extends: [base], skills: {include: [a]}}}")
+	for name, child := range map[string]string{"servers": "base", "base": "child"} {
 		_, _, err := Mutate(n, "", Mutation{Op: "remove-skills", Name: name, Skills: []string{"a"}})
 		if err == nil || !strings.Contains(err.Error(), child) || !strings.Contains(err.Error(), "skills list") {
 			t.Errorf("%s: %v", name, err)
@@ -367,11 +385,17 @@ func TestRemoveSkillsSilentBase(t *testing.T) {
 	}
 }
 
-func overlappingProfiles(depth int, paired bool) Definition {
-	a := Definition{Name: "root", Usable: true, Skills: &SkillSelection{Include: []string{"missing"}, IncludePresent: true}}
+func overlappingProfiles(kind string, depth int, paired bool) Definition {
+	sel := &SkillSelection{Include: []string{"missing"}, IncludePresent: true}
+	a := Definition{Name: "root", Usable: true}
+	if kind == "skills" {
+		a.Skills = sel
+	} else {
+		a.other = map[string]*SkillSelection{kind: sel}
+	}
 	b := a
 	for i := 0; i < depth; i++ {
-		next := Definition{Name: fmt.Sprintf("a%d", i), Usable: true, bases: []Definition{a, b}, Extends: []string{a.Name, b.Name}}
+		next := Definition{Name: fmt.Sprintf("a%d", i), Usable: true, bases: map[string][]Definition{kind: {a, b}}, Extends: []string{a.Name, b.Name}}
 		if paired {
 			b = next
 			b.Name = fmt.Sprintf("b%d", i)
@@ -384,10 +408,12 @@ func overlappingProfiles(depth int, paired bool) Definition {
 }
 
 func TestPreviewOverlappingProfiles(t *testing.T) {
-	for _, paired := range []bool{true, false} {
-		p, err := Preview(overlappingProfiles(60, paired), []string{"other"})
-		if err != nil || len(p.Selected) != 0 || !slices.Equal(p.Unmatched, []string{"missing"}) {
-			t.Fatal(p, err)
+	for _, kind := range []string{"skills", "mcp"} {
+		for _, paired := range []bool{true, false} {
+			p, err := overlappingProfiles(kind, 60, paired).Preview(kind, []string{"other"})
+			if err != nil || len(p.Selected) != 0 || !slices.Equal(p.Unmatched, []string{"missing"}) {
+				t.Fatal(kind, paired, p, err)
+			}
 		}
 	}
 }

@@ -132,7 +132,7 @@ A completed switch exits zero and clears pending, which tracks skills only. A re
 
 Mutations and skill sync take a bounded file lock before reloading config/state. The empty lock file is retained after release, including after non-dry refusals, so waiters always lock the same file. Dry runs and reads create no lock or directories. Legacy copy verification may use private temporary replay scratch, removed before returning.
 
-Missing, unusable or unreadable active state blocks skill, MCP, hook and plugin sync, diff, analyze, the sync matrix and target-bound skill serving. Status and profile list show the cause. Repair with `skillshare profile use <name>` or `skillshare profile use --none`; neither silently falls back to all skills. Filesystem permission problems may need repair first.
+Missing, unusable or unreadable active state blocks skill, MCP, hook and plugin sync, diff, analyze, the sync matrix and target-bound skill serving. When the active profile is unusable, `skillshare mcp check` and non-interactive `skillshare mcp list` fail with the profile error. Status and profile list show the cause. Repair with `skillshare profile use <name>` or `skillshare profile use --none`; neither silently falls back to all skills. Filesystem permission problems may need repair first.
 
 With no profile key or state, existing commands retain their behavior. Inactive definitions are inert, apart from locking ordinary skill sync. Older binaries ignore local selection and can drop definitions when saving config. Copy manifests now record output fingerprints; only bytes and relative paths count, excluding the standard ignored files. Modes, ownership and timestamps are not preserved edits.
 

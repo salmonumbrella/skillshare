@@ -375,19 +375,33 @@ func TestProfileValidatesLeftOutEntry(t *testing.T) {
 	t.Cleanup(func() { profile.Lookup = old })
 	profile.Lookup = func(path, kind string) (func(string) bool, error) { return func(string) bool { return false }, nil }
 
-	for _, preview := range []bool{false, true} {
+	s := checkService(t, "mcp: {targets: [claude]}\n")
+	m := Mutation{Name: "workspace", Server: &Server{Command: "echo"}}
+	if _, err := s.PreviewMutation(m); err == nil {
+		t.Error("preview accepted invalid entry")
+	}
+	if _, err := s.Mutate(m, "", false); err == nil {
+		t.Error("saved invalid entry")
+	}
+}
+
+func TestProfileLeftOutResolutions(t *testing.T) {
+	old := profile.Lookup
+	t.Cleanup(func() { profile.Lookup = old })
+	profile.Lookup = func(path, kind string) (func(string) bool, error) { return func(string) bool { return false }, nil }
+
+	for _, action := range []string{"adopt", "replace"} {
 		s := checkService(t, "mcp: {targets: [claude]}\n")
-		m := Mutation{Name: "workspace", Server: &Server{Command: "echo"}}
-		rev := ""
-		if preview {
-			p, err := s.PreviewMutation(m)
-			if err != nil || len(p.Changes) != 0 {
-				t.Fatal(p, err)
-			}
-			rev = p.Revision
+		m := Mutation{Name: "remote", Server: &Server{Command: "echo"}, Resolutions: []Resolution{{Target: "claude", Name: "remote", Action: action}}}
+		p, err := s.PreviewMutation(m)
+		if err != nil || len(p.Changes) != 0 {
+			t.Fatal(action, p, err)
 		}
-		if _, err := s.Mutate(m, rev, false); err == nil {
-			t.Errorf("saved invalid entry with preview=%v", preview)
+		if _, err := s.Mutate(m, p.Revision, false); err != nil {
+			t.Fatal(action, err)
+		}
+		if _, err := s.PreviewMutation(Mutation{Resolutions: []Resolution{{Target: "codex", Name: "remote", Action: "replace"}}}); err == nil {
+			t.Fatal("accepted replacement for unrelated target")
 		}
 	}
 }

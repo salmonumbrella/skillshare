@@ -296,6 +296,9 @@ func (s *Service) PreviewMutation(m Mutation) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	if _, err := s.render(source, nil); err != nil {
+		return nil, err
+	}
 	return s.previewSource(source, replace, adopt)
 }
 

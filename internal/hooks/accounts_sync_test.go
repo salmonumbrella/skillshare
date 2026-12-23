@@ -125,17 +125,12 @@ func TestAccountSymlinkToDefaultHomeRefused(t *testing.T) {
 	t.Cleanup(func() { profile.Lookup = old })
 	profile.Lookup = func(path, kind string) (func(string) bool, error) { return func(string) bool { return false }, nil }
 	m := Mutation{Name: "k", Entry: accountEntry(t, "codex", "codex-2")}
-	p, err := e.service.PreviewMutation(m)
-	must(t, err)
-	if len(p.Changes) != 0 {
-		t.Fatal(p.Changes)
+	if _, err := e.service.PreviewMutation(m); err == nil || !strings.Contains(err.Error(), "both write") {
+		t.Errorf("left-out preview: %v", err)
 	}
-	for _, rev := range []string{p.Revision, ""} {
-		if _, err := e.service.Mutate(m, rev, false); err == nil || !strings.Contains(err.Error(), "both write") {
-			t.Errorf("left-out save with revision %q: %v", rev, err)
-		}
+	if _, err := e.service.Mutate(m, "", false); err == nil || !strings.Contains(err.Error(), "both write") {
+		t.Errorf("left-out save: %v", err)
 	}
-
 }
 
 func TestMissingAccountHomeIsSkipped(t *testing.T) {

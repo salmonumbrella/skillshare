@@ -266,6 +266,9 @@ func (s *Service) PreviewMutations(mutations []Mutation) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	if _, err := s.render(source); err != nil {
+		return nil, err
+	}
 	return s.previewResolved(source, batchResolutions(mutations))
 }
 

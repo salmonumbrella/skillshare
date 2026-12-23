@@ -936,9 +936,16 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 		p.Notices = append(p.Notices, OpenCodeSwitchNotice)
 	}
 	for key, found := range matched {
-		_, name, _ := strings.Cut(key, "\x00")
-		_, listed := source.Servers[name]
-		if !found && !(listed && selected != nil && !selected(name)) {
+		if found {
+			continue
+		}
+		target, name, _ := strings.Cut(key, "\x00")
+		server, listed := source.Servers[name]
+		targets := server.Targets
+		if targets == nil {
+			targets = source.Targets
+		}
+		if !listed || selected == nil || selected(name) || !slices.Contains(targets, target) {
 			return nil, fmt.Errorf("conflict resolution does not refer to a selected MCP entry")
 		}
 	}

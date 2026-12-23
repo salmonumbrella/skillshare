@@ -2,6 +2,7 @@ package profile
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -353,5 +354,40 @@ func TestDeleteBaseOfUnknownChild(t *testing.T) {
 	n := section(t, "profiles: {base: {}, server: {extends: [base], future: true}, laptop: {extends: [base]}}")
 	if _, _, err := Mutate(n, "", Mutation{Op: "delete", Name: "base"}); err == nil || err.Error() != `cannot delete profile "base": extended by laptop, server` {
 		t.Fatal(err)
+	}
+}
+
+func TestRemoveSkillsSilentBase(t *testing.T) {
+	n := section(t, "profiles: {empty: {}, base: {extends: [empty]}, child: {extends: [base], skills: {include: [a]}}}")
+	for name, child := range map[string]string{"empty": "base", "base": "child"} {
+		_, _, err := Mutate(n, "", Mutation{Op: "remove-skills", Name: name, Skills: []string{"a"}})
+		if err == nil || !strings.Contains(err.Error(), child) || !strings.Contains(err.Error(), "skills list") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func overlappingProfiles(depth int, paired bool) Definition {
+	a := Definition{Name: "root", Usable: true, Skills: &SkillSelection{Include: []string{"missing"}, IncludePresent: true}}
+	b := a
+	for i := 0; i < depth; i++ {
+		next := Definition{Name: fmt.Sprintf("a%d", i), Usable: true, bases: []Definition{a, b}, Extends: []string{a.Name, b.Name}}
+		if paired {
+			b = next
+			b.Name = fmt.Sprintf("b%d", i)
+		} else {
+			b = a
+		}
+		a = next
+	}
+	return a
+}
+
+func TestPreviewOverlappingProfiles(t *testing.T) {
+	for _, paired := range []bool{true, false} {
+		p, err := Preview(overlappingProfiles(60, paired), []string{"other"})
+		if err != nil || len(p.Selected) != 0 || !slices.Equal(p.Unmatched, []string{"missing"}) {
+			t.Fatal(p, err)
+		}
 	}
 }

@@ -89,3 +89,17 @@ it('never offers profile membership writes for selected agents', async () => {
   expect(screen.queryByRole('button', { name: 'Remove from profile…' })).toBeNull();
   expect(f.assign).not.toHaveBeenCalled();
 });
+
+it('shows the refusal when removing a skill from a silent base', async () => {
+  const f = profileFixtures();
+  const message =
+    'cannot remove skills from profile "work" because it is extended by child; give "work" a skills list first';
+  f.assign.mockRejectedValueOnce(new ApiError(400, message));
+  resources();
+  localStorage.setItem('skillshare:skills-view', 'list');
+  await mountProfiles('/skills');
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'review' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove from profile…' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'work' }));
+  expect(await screen.findByText(message)).toBeInTheDocument();
+});

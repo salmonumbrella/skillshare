@@ -394,7 +394,7 @@ export default function ProfileEditor({
           kind="skill"
           profilePending={needsSync}
           onComplete={(result) => {
-            if (result.profile?.name === name && result.profileComplete) setNeedsSync(false);
+            if (result.profileComplete) setNeedsSync(false);
           }}
         />
       )}

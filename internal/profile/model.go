@@ -47,35 +47,35 @@ func Preview(d Definition, names []string) (SelectionPreview, error) {
 		return result, fmt.Errorf("profile %q is unusable: %s", d.Name, d.Reason)
 	}
 	for _, name := range names {
-		if selected, origin := d.decision(name); selected {
+		if selected, origin := d.decision(name, map[string]selection{}); selected {
 			if origin != "" && origin != d.Name {
 				result.Origins[name] = origin
 			}
 			result.Selected = append(result.Selected, name)
 		}
 	}
-	addUnmatched := func(p string) {
-		if !slices.Contains(result.Unmatched, p) {
-			result.Unmatched = append(result.Unmatched, p)
-		}
+	err := d.collectUnmatched(d.Name, names, map[string]bool{}, &result)
+	return result, err
+}
+
+func (d Definition) collectUnmatched(root string, names []string, visited map[string]bool, result *SelectionPreview) error {
+	if visited[d.Name] {
+		return nil
 	}
+	visited[d.Name] = true
 	for _, base := range d.bases {
-		preview, err := Preview(base, names)
-		if err != nil {
-			return result, err
-		}
-		for _, p := range preview.Unmatched {
-			addUnmatched(p)
+		if err := base.collectUnmatched(root, names, visited, result); err != nil {
+			return err
 		}
 	}
 	if d.Skills == nil {
-		return result, nil
+		return nil
 	}
 	include, exclude, err := pattern.Normalize(d.Skills.Include, d.Skills.Exclude)
 	if err != nil {
-		return result, err
+		return err
 	}
-	if len(include) == 0 && len(d.Extends) == 0 {
+	if d.Name == root && len(include) == 0 && len(d.Extends) == 0 {
 		result.InertExcludes = exclude
 	}
 	for _, p := range include {
@@ -86,11 +86,11 @@ func Preview(d Definition, names []string) (SelectionPreview, error) {
 				break
 			}
 		}
-		if !found {
-			addUnmatched(p)
+		if !found && !slices.Contains(result.Unmatched, p) {
+			result.Unmatched = append(result.Unmatched, p)
 		}
 	}
-	return result, nil
+	return nil
 }
 
 func ValidateName(name string) error {
@@ -118,12 +118,26 @@ func ValidateDefinition(d Definition) error {
 }
 
 func (d Definition) Selects(name string) bool {
-	selected, _ := d.decision(name)
+	selected, _ := d.decision(name, map[string]selection{})
 	return selected
 }
 
+type selection struct {
+	selected bool
+	origin   string
+}
+
 // The first base that selects a name decides its origin.
-func (d Definition) decision(name string) (bool, string) {
+func (d Definition) decision(name string, memo map[string]selection) (bool, string) {
+	if prior, ok := memo[d.Name]; ok {
+		return prior.selected, prior.origin
+	}
+	selected, origin := d.evaluate(name, memo)
+	memo[d.Name] = selection{selected, origin}
+	return selected, origin
+}
+
+func (d Definition) evaluate(name string, memo map[string]selection) (bool, string) {
 	if !d.Usable {
 		return false, ""
 	}
@@ -143,7 +157,7 @@ func (d Definition) decision(name string) (bool, string) {
 		return true, ""
 	}
 	for _, base := range d.bases {
-		if selected, origin := base.decision(name); selected {
+		if selected, origin := base.decision(name, memo); selected {
 			return true, origin
 		}
 	}

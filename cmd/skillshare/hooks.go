@@ -85,7 +85,7 @@ func hooksContext(args []string) (*hooks.Service, []string, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		service.Accounts = hooksAccounts(cfg)
+		service.Accounts = hooks.AccountsFromConfig(cfg)
 	}
 	applyModeLabel(mode)
 	return service, rest, nil
@@ -244,15 +244,4 @@ func printHooksHelp() {
 			"Without a terminal, --trust records nothing unless --yes is given.",
 		),
 	)
-}
-
-// hooksAccounts are the global targets with their own native config homes.
-func hooksAccounts(cfg *config.Config) map[string]hooks.Account {
-	accounts := map[string]hooks.Account{}
-	for name, target := range cfg.Targets {
-		if target.Agent != "" && target.ConfigDir != "" {
-			accounts[name] = hooks.Account{Agent: target.Agent, Dir: target.ConfigDir, CLI: target.CLI}
-		}
-	}
-	return accounts
 }

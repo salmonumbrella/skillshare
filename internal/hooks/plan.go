@@ -547,6 +547,11 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 	if err != nil {
 		return nil, err
 	}
+	if selected != nil && len(adopt) > 0 {
+		// Import must claim the native hook before ordinary sync can apply the profile.
+		matches := selected
+		selected = func(name string) bool { return adopt["\x00"+name] || matches(name) }
+	}
 	d, err := s.render(source, selected)
 	if err != nil {
 		return nil, err

@@ -216,11 +216,11 @@ func Apply(ctx context.Context, req Request) (out Result, retErr error) {
 	for _, name := range []string{previous, req.Name} {
 		d := v.Catalog.Definitions[name]
 		if d.Restricts("plugins") {
-			out.NextSync = "skillshare sync --all --plugins"
+			out.NextSync = "skillshare sync --all --plugins " + req.Scope.flag()
 			break
 		}
 		if d.Restricts("mcp") || d.Restricts("hooks") {
-			out.NextSync = "skillshare sync --all"
+			out.NextSync = "skillshare sync --all " + req.Scope.flag()
 		}
 	}
 	if err := candidate.ActiveProfileError(); err != nil {

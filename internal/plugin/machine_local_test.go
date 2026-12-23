@@ -270,5 +270,9 @@ func TestProfileRetainsSourceLessBindings(t *testing.T) {
 		if err != nil || len(retained) != 1 || retained[0] != "demo/"+agent {
 			t.Errorf("%s: %v %v", agent, retained, err)
 		}
+		_, retained, err = ProfilePackages([]byte("plugins: {packages: {demo: {bindings: {"+agent+": {id: demo@market, sync: false}}}}}"), nil)
+		if err != nil || len(retained) != 0 {
+			t.Errorf("disabled %s: %v %v", agent, retained, err)
+		}
 	}
 }

@@ -353,7 +353,7 @@ func ProfilePackages(raw []byte, accounts map[string]string) (names, retained []
 			if accounts[target] != "" {
 				agent = accounts[target]
 			}
-			if keepImported(agent, b.Source) {
+			if b.runtime().Selected() && keepImported(agent, b.Source) {
 				retained = append(retained, name+"/"+target)
 			}
 		}

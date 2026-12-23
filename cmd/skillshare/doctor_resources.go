@@ -29,7 +29,7 @@ func checkNativeResources(cfg *config.Config, projectRoot string, result *doctor
 		hooksService.ConfigPath, hooksService.ProjectRoot = projectConfig, projectRoot
 		pluginService.ConfigPath, pluginService.ProjectRoot = projectConfig, projectRoot
 	} else {
-		hooksService.Accounts = hooksAccounts(cfg)
+		hooksService.Accounts = hooks.AccountsFromConfig(cfg)
 		pluginService.Accounts = pluginAccounts(cfg)
 	}
 	ui.Section("MCP, hooks and plugins")

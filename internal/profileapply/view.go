@@ -156,12 +156,15 @@ func (v *View) Info(skills []ssync.DiscoveredSkill) *Info {
 	return info
 }
 
-func (v *View) RestoreCommand(target, snapshot string) string {
-	scope := "-g"
-	if v.Scope.ProjectRoot != "" {
-		scope = "-p"
+func (s Scope) flag() string {
+	if s.ProjectRoot != "" {
+		return "-p"
 	}
-	return "skillshare restore " + target + " --from " + filepath.Base(filepath.Dir(snapshot)) + " " + scope + " --force"
+	return "-g"
+}
+
+func (v *View) RestoreCommand(target, snapshot string) string {
+	return "skillshare restore " + target + " --from " + filepath.Base(filepath.Dir(snapshot)) + " " + v.Scope.flag() + " --force"
 }
 
 // TargetCounts uses the same shared-folder grouping and selection seam as sync.
@@ -223,7 +226,7 @@ func (v *View) kindNames(kind string) ([]string, []string, error) {
 		}
 		return names, nil, nil
 	case "hooks":
-		src, err := hooks.LoadSource(path)
+		src, err := (&hooks.Service{ConfigPath: path, ProjectRoot: v.Scope.ProjectRoot, Accounts: hooks.AccountsFromConfig(v.Config)}).Source()
 		if err != nil {
 			return nil, nil, err
 		}

@@ -19,7 +19,7 @@ import (
 func (s *Server) hooksService() *hooks.Service {
 	service := &hooks.Service{ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir(), ConfigDirs: hooks.ConfigDirsFromEnv(), GitGlobalConfig: os.Getenv("GIT_CONFIG_GLOBAL")}
 	if !s.IsProjectMode() {
-		service.Accounts = hooksAccounts(s.cfg)
+		service.Accounts = hooks.AccountsFromConfig(s.cfg)
 	}
 	return service
 }
@@ -416,15 +416,4 @@ func writeHooksFailure(w http.ResponseWriter, result *hooks.Result, err error) {
 		body["error_params"] = map[string]any{"applied": result.Applied}
 	}
 	_ = json.NewEncoder(w).Encode(body)
-}
-
-// hooksAccounts are the global targets with their own native config homes.
-func hooksAccounts(cfg *config.Config) map[string]hooks.Account {
-	accounts := map[string]hooks.Account{}
-	for name, target := range cfg.Targets {
-		if target.Agent != "" && target.ConfigDir != "" {
-			accounts[name] = hooks.Account{Agent: target.Agent, Dir: target.ConfigDir, CLI: target.CLI}
-		}
-	}
-	return accounts
 }

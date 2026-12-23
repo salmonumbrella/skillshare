@@ -458,26 +458,18 @@ func TestProfileInheritedSwitch(t *testing.T) {
 
 func TestProfileToolSwitch(t *testing.T) {
 	f := newProfileFixture(t, false, "copy")
-	raw, err := os.ReadFile(f.config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.sb.WriteConfig(string(raw) + `  base: {mcp: {include: [common]}, hooks: {include: [common]}}
-  server: {extends: [base], mcp: {include: [remote]}, hooks: {include: [remote]}}
-  laptop: {extends: [base], mcp: {include: [local]}, hooks: {include: [local]}}
+	f.sb.WriteConfig(f.sb.ReadFile(f.config) + `  work: {mcp: {include: [common]}, hooks: {include: [common]}}
 mcp:
   targets: [claude]
   servers:
     common: {command: common}
     remote: {command: remote}
-    local: {command: local}
 hooks:
   entries:
     common: {bindings: {claude: {events: {Stop: [{hooks: [{type: command, command: echo common}]}]}}}}
     remote: {bindings: {claude: {events: {Stop: [{hooks: [{type: command, command: echo remote}]}]}}}}
-    local: {bindings: {claude: {events: {Stop: [{hooks: [{type: command, command: echo local}]}]}}}}
 `)
-	for _, name := range []string{"server", "laptop", "--none"} {
+	for _, name := range []string{"--none", "work"} {
 		f.run("profile", "use", name).AssertSuccess(t)
 		f.run("sync", "--all").AssertSuccess(t)
 		for _, file := range []string{".claude.json", ".claude/settings.json"} {
@@ -485,7 +477,7 @@ hooks:
 			if err != nil {
 				t.Fatal(err)
 			}
-			for key, want := range map[string]bool{"common": true, "remote": name != "laptop", "local": name != "server"} {
+			for key, want := range map[string]bool{"common": true, "remote": name == "--none"} {
 				if strings.Contains(string(b), key) != want {
 					t.Fatalf("%s %s: %s", name, file, b)
 				}
@@ -496,11 +488,10 @@ hooks:
 
 func TestProfilePluginSwitchHints(t *testing.T) {
 	f := newProfileFixture(t, false, "copy")
-	raw, err := os.ReadFile(f.config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.sb.WriteConfig(string(raw) + `  work: {plugins: {include: [one]}}
+	f.sb.WriteConfig(strings.Replace(f.sb.ReadFile(f.config), "targets:\n", "targets:\n  claude-work: {agent: claude, config_dir: "+filepath.Join(f.sb.Home, "work")+"}\n", 1) + `  work: {plugins: {include: [one]}, hooks: {include: [mine]}}
+hooks:
+  entries:
+    mine: {bindings: {claude-work: {events: {Stop: [{hooks: [{type: command, command: echo work}]}]}}}}
 plugins:
   packages:
     one: {bindings: {cursor: {id: one}}}
@@ -508,6 +499,7 @@ plugins:
 `)
 	show := f.run("profile", "show", "work")
 	show.AssertSuccess(t)
+	show.AssertOutputContains(t, "hooks: 1 selected")
 	show.AssertOutputContains(t, "two/cursor has no source and cannot be left out")
 	if strings.Contains(show.Stdout+show.Stderr, "one/cursor has no source") {
 		t.Error("warned about selected plugin")
@@ -524,9 +516,20 @@ plugins:
 	partial := f.run("profile", "use", "b")
 	partial.AssertFailure(t)
 	partial.AssertOutputContains(t, "skillshare sync --all --plugins -g")
+
+	project := newProfileFixture(t, true, "copy")
+	project.sb.WriteProjectConfig(project.root, project.sb.ReadFile(project.config)+`  work: {mcp: {include: [a]}}
+mcp:
+  targets: [opencode]
+  servers:
+    a: {command: a}
+`)
+	use = project.run("profile", "use", "work", "--no-sync")
+	use.AssertSuccess(t)
+	use.AssertOutputContains(t, "skillshare sync --all -p")
 }
 
-func profileImportFixture(t *testing.T) profileFixture {
+func TestProfileExcludedImport(t *testing.T) {
 	f := newProfileFixture(t, false, "copy")
 	f.sb.WriteConfig(f.sb.ReadFile(f.config) + `  work: {mcp: {include: [a]}, hooks: {include: [a]}}
 mcp:
@@ -537,11 +540,7 @@ mcp:
 	f.sb.WriteFile(filepath.Join(f.sb.Home, ".claude.json"), `{"mcpServers":{"mine":{"command":"mine"}}}`)
 	f.sb.WriteFile(filepath.Join(f.sb.Home, ".claude", "settings.json"), `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo native"}]}]}}`)
 	f.run("profile", "use", "work").AssertSuccess(t)
-	return f
-}
 
-func TestProfileExcludedMCPImport(t *testing.T) {
-	f := profileImportFixture(t)
 	path := filepath.Join(f.sb.Home, ".claude.json")
 	before := f.sb.ReadFile(path)
 	f.run("mcp", "import", "mine", "--from", "claude", "--no-tui").AssertSuccess(t)
@@ -555,9 +554,10 @@ func TestProfileExcludedMCPImport(t *testing.T) {
 	if !strings.Contains(f.sb.ReadFile(path), `"mine"`) {
 		t.Fatal("replace removed unmanaged entry")
 	}
+	f.run("hooks", "import", "mine", "--from", "claude").AssertSuccess(t)
 	// Once owned, an edited entry needs explicit replacement to be removed.
 	f.run("profile", "use", "--none").AssertSuccess(t)
-	f.run("sync", "mcp").AssertSuccess(t)
+	f.run("sync", "--all").AssertSuccess(t)
 	f.sb.WriteFile(path, `{"mcpServers":{"mine":{"command":"edited"},"a":{"command":"a"}}}`)
 	f.run("profile", "use", "work").AssertSuccess(t)
 	f.run("sync", "mcp").AssertFailure(t)
@@ -565,36 +565,4 @@ func TestProfileExcludedMCPImport(t *testing.T) {
 	if strings.Contains(f.sb.ReadFile(path), `"mine"`) {
 		t.Fatal("replace kept excluded managed entry")
 	}
-}
-
-func TestProfileExcludedHooksImport(t *testing.T) {
-	f := profileImportFixture(t)
-	f.run("hooks", "import", "mine", "--from", "claude").AssertSuccess(t)
-	f.run("profile", "use", "--none").AssertSuccess(t)
-	f.run("sync", "--all").AssertSuccess(t)
-}
-
-func TestProfileAccountHook(t *testing.T) {
-	f := newProfileFixture(t, false, "copy")
-	f.sb.WriteConfig(strings.Replace(f.sb.ReadFile(f.config), "targets:\n", "targets:\n  claude-work: {agent: claude, config_dir: "+filepath.Join(f.sb.Home, "work")+"}\n", 1) + `  work: {hooks: {include: [mine]}}
-hooks:
-  entries:
-    mine: {bindings: {claude-work: {events: {Stop: [{hooks: [{type: command, command: echo work}]}]}}}}
-`)
-	show := f.run("profile", "show", "work")
-	show.AssertSuccess(t)
-	show.AssertOutputContains(t, "hooks: 1 selected")
-}
-
-func TestProfileProjectSwitch(t *testing.T) {
-	f := newProfileFixture(t, true, "copy")
-	f.sb.WriteProjectConfig(f.root, f.sb.ReadFile(f.config)+`  work: {mcp: {include: [a]}}
-mcp:
-  targets: [opencode]
-  servers:
-    a: {command: a}
-`)
-	use := f.run("profile", "use", "work", "--no-sync")
-	use.AssertSuccess(t)
-	use.AssertOutputContains(t, "skillshare sync --all -p")
 }

@@ -912,7 +912,7 @@ func TestProfilesAPI_KindPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw = append(raw, `  base: {mcp: {include: [common, missing]}, hooks: {include: [absent]}, plugins: {include: []}}
-  server: {extends: [base], mcp: {include: [remote, missing]}}
+  server: {extends: [base], mcp: {include: [remote]}}
 mcp:
   targets: [claude]
   servers:

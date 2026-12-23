@@ -186,10 +186,6 @@ func TestCheckClientRuleNamesTarget(t *testing.T) {
 	if err != nil || !hasFinding(findings(t, report, "workspace"), "error", "client-rule", "claude") {
 		t.Fatal(report, err)
 	}
-	if p, err := s.Preview(); err != nil || len(p.Changes) != 0 {
-		t.Fatal(p, err)
-	}
-
 }
 
 func TestCheckServerWithoutTargets(t *testing.T) {

@@ -37,7 +37,8 @@ profiles:
 Rules apply to `skills`, `mcp`, `hooks` and `plugins` separately:
 
 - Start with every skill any base selects, add own `include`, then drop own `exclude`. A base's exclude narrows only that base, so a child can include the skill again.
-- A base with no `skills` key, itself or in its own bases, adds nothing. If all bases are silent, own `include` is the whole selection; with no `include` key, start from all skills. An explicit `skills: {}` makes a base non-silent. It selects nothing without `extends`, selects all skills if it extends only silent bases, and otherwise inherits the selection from its non-silent bases.
+- A base is silent for a kind if neither it nor its own bases mention that kind. For example, a base that lists only MCP servers adds no skills. If all bases are silent about skills, own `include` is the whole selection; with no `include` key, start from all skills. An explicit `skills: {}` makes a base non-silent for skills. It selects nothing without `extends`, selects all skills if it extends only silent bases, and otherwise inherits the selection from its non-silent bases.
+- If another profile extends a base that is silent about skills, give the base a `skills` list before removing skills from it or the removal will be refused.
 - `exclude` needs no `include` key.
 - A missing, unusable or cyclic base makes the child unusable; `profile show` gives the reason. Fix the YAML, or switch away if it is active.
 - Rename updates every `extends`. Delete refuses and lists dependent profiles that are usable or contain keys this version does not recognize.

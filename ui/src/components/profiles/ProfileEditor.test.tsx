@@ -142,52 +142,60 @@ it.each([
   },
 );
 
-it('refuses active deletion and applies an active edit only after an explicit skills sync', async () => {
-  const f = profileFixtures(true);
-  Object.assign(f.catalog, { active: 'work', state: 'active' });
-  f.replace.mockResolvedValue({ changed: true, needsSync: true, skills: null });
-  const result = {
-    results: [],
-    ignored_count: 0,
-    ignored_skills: [],
-    ignore_root: '',
-    ignore_repos: [],
-    profile: { name: 'work', state: 'active' as const, pending: false },
-    profileComplete: true,
-  };
-  f.sync.mockResolvedValueOnce({
-    ...result,
-    path_overlaps: [{ targets: ['claude', 'codex'], path: '/shared' }],
-  });
-  f.sync.mockResolvedValue({ ...result, path_overlaps: [] });
-  await mountProfiles('/profiles/work');
-  expect(await screen.findByRole('button', { name: 'Delete profile' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete profile' }));
-  expect(f.remove).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Active focus' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
-  await waitFor(() =>
-    expect(f.replace).toHaveBeenCalledExactlyOnceWith('work', {
-      description: 'Active focus',
-      skills: { include: ['alpha'], exclude: [] },
-    }),
-  );
-  expect(f.sync).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
-  const dialog = await screen.findByRole('dialog');
-  expect(f.sync).not.toHaveBeenCalled();
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Sync Now' }));
-  await waitFor(() =>
-    expect(f.sync).toHaveBeenCalledExactlyOnceWith({ dryRun: false, kind: 'skill' }),
-  );
-  await waitFor(() =>
-    expect(within(dialog).getByRole('button', { name: 'Sync Now' })).toBeEnabled(),
-  );
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Sync Now' }));
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Close' }));
-  expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
-  expect(f.sync).toHaveBeenCalledTimes(2);
-});
+it.each(['work', 'child'])(
+  'clears the sync prompt after editing work with %s active',
+  async (active) => {
+    const f = profileFixtures(true);
+    Object.assign(f.catalog, { active, state: 'active' });
+    f.replace.mockResolvedValue({ changed: true, needsSync: true, skills: null });
+    const result = {
+      results: [],
+      ignored_count: 0,
+      ignored_skills: [],
+      ignore_root: '',
+      ignore_repos: [],
+      profile: { name: active, state: 'active' as const, pending: false },
+      profileComplete: true,
+    };
+    f.sync.mockResolvedValueOnce({
+      ...result,
+      path_overlaps: [{ targets: ['claude', 'codex'], path: '/shared' }],
+    });
+    f.sync.mockResolvedValue({ ...result, path_overlaps: [] });
+    await mountProfiles('/profiles/work');
+    if (active === 'work') {
+      const remove = await screen.findByRole('button', { name: 'Delete profile' });
+      expect(remove).toBeDisabled();
+      fireEvent.click(remove);
+      expect(f.remove).not.toHaveBeenCalled();
+    }
+    fireEvent.change(await screen.findByLabelText('Description'), {
+      target: { value: 'Active focus' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() =>
+      expect(f.replace).toHaveBeenCalledExactlyOnceWith('work', {
+        description: 'Active focus',
+        skills: { include: ['alpha'], exclude: [] },
+      }),
+    );
+    expect(f.sync).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(f.sync).not.toHaveBeenCalled();
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Sync Now' }));
+    await waitFor(() =>
+      expect(f.sync).toHaveBeenCalledExactlyOnceWith({ dryRun: false, kind: 'skill' }),
+    );
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Sync Now' })).toBeEnabled(),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sync Now' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
+    expect(f.sync).toHaveBeenCalledTimes(2);
+  },
+);
 
 it.each<[string, ProfileDefinition['skills'], object, boolean?]>([
   ['no skills key', null, {}],

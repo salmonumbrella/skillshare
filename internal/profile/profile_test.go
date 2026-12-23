@@ -2,6 +2,7 @@ package profile
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -370,6 +371,49 @@ func TestProfileKinds(t *testing.T) {
 		p, err := d.Preview(kind, []string{"one", "two", "three"})
 		if err != nil || !slices.Equal(p.Selected, want) || kind == "mcp" && (p.Origins["one"] != "base" || !slices.Equal(p.Unmatched, []string{"missing"})) || kind == "plugins" && p.Origins["three"] != "base" {
 			t.Fatal(kind, p, err)
+		}
+	}
+}
+
+func TestRemoveSkillsSilentBase(t *testing.T) {
+	n := section(t, "profiles: {servers: {mcp: {include: [x]}}, base: {extends: [servers]}, child: {extends: [base], skills: {include: [a]}}}")
+	for name, child := range map[string]string{"servers": "base", "base": "child"} {
+		_, _, err := Mutate(n, "", Mutation{Op: "remove-skills", Name: name, Skills: []string{"a"}})
+		if err == nil || !strings.Contains(err.Error(), child) || !strings.Contains(err.Error(), "skills list") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func overlappingProfiles(kind string, depth int, paired bool) Definition {
+	sel := &SkillSelection{Include: []string{"missing"}, IncludePresent: true}
+	a := Definition{Name: "root", Usable: true}
+	if kind == "skills" {
+		a.Skills = sel
+	} else {
+		a.other = map[string]*SkillSelection{kind: sel}
+	}
+	b := a
+	for i := 0; i < depth; i++ {
+		next := Definition{Name: fmt.Sprintf("a%d", i), Usable: true, bases: map[string][]Definition{kind: {a, b}}, Extends: []string{a.Name, b.Name}}
+		if paired {
+			b = next
+			b.Name = fmt.Sprintf("b%d", i)
+		} else {
+			b = a
+		}
+		a = next
+	}
+	return a
+}
+
+func TestPreviewOverlappingProfiles(t *testing.T) {
+	for _, kind := range []string{"skills", "mcp"} {
+		for _, paired := range []bool{true, false} {
+			p, err := overlappingProfiles(kind, 60, paired).Preview(kind, []string{"other"})
+			if err != nil || len(p.Selected) != 0 || !slices.Equal(p.Unmatched, []string{"missing"}) {
+				t.Fatal(kind, paired, p, err)
+			}
 		}
 	}
 }

@@ -130,6 +130,11 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 		change.Changed = m.Op == "create" || !equalNodes(node, copy)
 		change.NeedsSync = change.Changed && catalog.dependsOn(active, m.Name)
 	case "add-skills", "remove-skills":
+		if m.Op == "remove-skills" && d.Skills == nil && len(d.bases["skills"]) == 0 {
+			if children := catalog.dependents(m.Name); len(children) > 0 {
+				return nil, change, fmt.Errorf("cannot remove skills from profile %q because it is extended by %s; give %q a skills list first", m.Name, strings.Join(children, ", "), m.Name)
+			}
+		}
 		// Refuse the whole batch before editing any name, even if an exact
 		// exclude also matches a name blocked by a glob.
 		if m.Op == "add-skills" && d.Skills != nil {
@@ -218,14 +223,7 @@ func Mutate(node *yaml.Node, active string, m Mutation) (*yaml.Node, Change, err
 		if active == m.Name {
 			return nil, change, fmt.Errorf("cannot delete active profile %q", m.Name)
 		}
-		var children []string
-		for name, child := range catalog.Definitions {
-			if (child.Usable || child.unknown) && slices.Contains(child.Extends, m.Name) {
-				children = append(children, name)
-			}
-		}
-		if len(children) > 0 {
-			slices.Sort(children)
+		if children := catalog.dependents(m.Name); len(children) > 0 {
 			return nil, change, fmt.Errorf("cannot delete profile %q: extended by %s", m.Name, strings.Join(children, ", "))
 		}
 		copy.Content = append(copy.Content[:index], copy.Content[index+2:]...)
@@ -311,6 +309,17 @@ func equalNodes(a, b *yaml.Node) bool {
 	x, err1 := yaml.Marshal(a)
 	y, err2 := yaml.Marshal(b)
 	return err1 == nil && err2 == nil && string(x) == string(y)
+}
+
+func (c Catalog) dependents(base string) []string {
+	var children []string
+	for name, child := range c.Definitions {
+		if (child.Usable || child.unknown) && slices.Contains(child.Extends, base) {
+			children = append(children, name)
+		}
+	}
+	slices.Sort(children)
+	return children
 }
 
 func (c Catalog) dependsOn(active, name string) bool {

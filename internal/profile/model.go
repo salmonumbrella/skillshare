@@ -58,28 +58,28 @@ func (d Definition) Preview(kind string, names []string) (SelectionPreview, erro
 			result.Selected = append(result.Selected, name)
 		}
 	}
-	addUnmatched := func(p string) {
-		if !slices.Contains(result.Unmatched, p) {
-			result.Unmatched = append(result.Unmatched, p)
-		}
+	err := d.collectUnmatched(kind, d.Name, names, map[string]bool{}, &result)
+	return result, err
+}
+
+func (d Definition) collectUnmatched(kind, root string, names []string, visited map[string]bool, result *SelectionPreview) error {
+	if visited[d.Name] {
+		return nil
 	}
+	visited[d.Name] = true
 	for _, base := range d.bases[kind] {
-		preview, err := base.Preview(kind, names)
-		if err != nil {
-			return result, err
-		}
-		for _, p := range preview.Unmatched {
-			addUnmatched(p)
+		if err := base.collectUnmatched(kind, root, names, visited, result); err != nil {
+			return err
 		}
 	}
 	if d.selection(kind) == nil {
-		return result, nil
+		return nil
 	}
 	include, exclude, err := pattern.Normalize(d.selection(kind).Include, d.selection(kind).Exclude)
 	if err != nil {
-		return result, err
+		return err
 	}
-	if len(include) == 0 && len(d.Extends) == 0 {
+	if d.Name == root && len(include) == 0 && len(d.Extends) == 0 {
 		result.InertExcludes = exclude
 	}
 	for _, p := range include {
@@ -90,11 +90,11 @@ func (d Definition) Preview(kind string, names []string) (SelectionPreview, erro
 				break
 			}
 		}
-		if !found {
-			addUnmatched(p)
+		if !found && !slices.Contains(result.Unmatched, p) {
+			result.Unmatched = append(result.Unmatched, p)
 		}
 	}
-	return result, nil
+	return nil
 }
 
 func ValidateName(name string) error {
@@ -131,8 +131,26 @@ func (d Definition) Selects(name string) bool {
 	return selected
 }
 
+type selection struct {
+	selected bool
+	origin   string
+}
+
 // The first base that selects a name decides its origin.
 func (d Definition) decision(kind, name string) (bool, string) {
+	return d.decide(kind, name, map[string]selection{})
+}
+
+func (d Definition) decide(kind, name string, memo map[string]selection) (bool, string) {
+	if prior, ok := memo[d.Name]; ok {
+		return prior.selected, prior.origin
+	}
+	selected, origin := d.evaluate(kind, name, memo)
+	memo[d.Name] = selection{selected, origin}
+	return selected, origin
+}
+
+func (d Definition) evaluate(kind, name string, memo map[string]selection) (bool, string) {
 	if !d.Usable {
 		return false, ""
 	}
@@ -152,7 +170,7 @@ func (d Definition) decision(kind, name string) (bool, string) {
 		return true, ""
 	}
 	for _, base := range d.bases[kind] {
-		if selected, origin := base.decision(kind, name); selected {
+		if selected, origin := base.decide(kind, name, memo); selected {
 			return true, origin
 		}
 	}

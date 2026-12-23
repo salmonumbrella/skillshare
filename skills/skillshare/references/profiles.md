@@ -53,6 +53,26 @@ Rules apply to `skills`, `mcp`, `hooks` and `plugins` separately:
 - A left-out plugin is uninstalled at the next plugin sync and its package stays in the config. Preview with `sync plugins --dry-run --json`. Cursor, Antigravity, Copilot, Antigravity CLI, Grok, Muse and OMP bindings without a `source` stay installed and cannot be left out.
 - `profile show` lists each restricted kind; JSON has `kinds` with `selected`, `origins`, `unmatched`, `retained`, `error`.
 
+`skillshare profile show server` shows skill counts by target before the restricted kinds.
+
+```text
+  Profile   server (3 of 4 skills)
+✓ server    3 skills (active)
+  Extends: base
+  Include: [deploy git__release]; exclude: [docs__*]
+  deploy
+  git__commit (from base)
+  git__release
+  claude: 3 selected
+  MCP servers: 2 selected
+    docs-search (from base)
+    sentry
+  Hooks: 1 selected
+    format (from base)
+  Plugins: 1 selected
+    review (from base)
+```
+
 ## Editing and switching
 
 `edit` accepts `--description`, `--add-include`, `--remove-include`, `--add-exclude`, `--remove-exclude`; pattern flags repeat. `rename` follows the locally active name; `delete` refuses an active definition. Definition changes affecting active selection require a later sync.

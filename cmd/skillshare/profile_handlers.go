@@ -218,32 +218,37 @@ func profileRead(scope profileapply.Scope, o profileOptions) error {
 			if len(row.InertExcludes) > 0 {
 				ui.Note(fmt.Sprintf("Inert excludes (include selects nothing): %v", row.InertExcludes))
 			}
-			for _, kind := range slices.Sorted(maps.Keys(row.Kinds)) {
-				p := row.Kinds[kind]
-				ui.Note(fmt.Sprintf("%s: %d selected", kind, len(p.Selected)))
+			for _, target := range slices.Sorted(maps.Keys(row.Targets)) {
+				ui.Note(fmt.Sprintf("%s: %d selected", target, row.Targets[target]))
+			}
+			for _, kind := range []struct{ key, heading string }{
+				{"mcp", "MCP servers"}, {"hooks", "Hooks"}, {"plugins", "Plugins"},
+			} {
+				p, ok := row.Kinds[kind.key]
+				if !ok {
+					continue
+				}
+				ui.Note(fmt.Sprintf("%s: %d selected", kind.heading, len(p.Selected)))
 				if p.Error != "" {
-					ui.Warning("%s", p.Error)
+					ui.Note("  " + ui.MarkWarn + " " + p.Error)
 					continue
 				}
 				for _, name := range p.Selected {
 					if origin := p.Origins[name]; origin != "" {
 						name += " (from " + origin + ")"
 					}
-					ui.Note(name)
+					ui.Note("  " + name)
 				}
 				for _, pattern := range p.Unmatched {
-					ui.Note("Unmatched include: " + pattern)
+					ui.Note("  Unmatched include: " + pattern)
 				}
 				for _, binding := range p.Retained {
 					name, _, _ := strings.Cut(binding, "/")
 					if slices.Contains(p.Selected, name) {
 						continue
 					}
-					ui.Note(binding + " has no source and cannot be left out")
+					ui.Note("  " + binding + " has no source and cannot be left out")
 				}
-			}
-			for _, target := range slices.Sorted(maps.Keys(row.Targets)) {
-				ui.Note(fmt.Sprintf("%s: %d selected", target, row.Targets[target]))
 			}
 		}
 	}

@@ -488,7 +488,11 @@ hooks:
 
 func TestProfilePluginSwitchHints(t *testing.T) {
 	f := newProfileFixture(t, false, "copy")
-	f.sb.WriteConfig(strings.Replace(f.sb.ReadFile(f.config), "targets:\n", "targets:\n  claude-work: {agent: claude, config_dir: "+filepath.Join(f.sb.Home, "work")+"}\n", 1) + `  work: {plugins: {include: [one]}, hooks: {include: [mine]}}
+	f.sb.WriteConfig(strings.Replace(f.sb.ReadFile(f.config), "targets:\n", "targets:\n  claude-work: {agent: claude, config_dir: "+filepath.Join(f.sb.Home, "work")+"}\n", 1) + `  work: {plugins: {include: [one]}, hooks: {include: [mine]}, mcp: {include: [docs]}}
+mcp:
+  targets: [claude]
+  servers:
+    docs: {command: docs}
 hooks:
   entries:
     mine: {bindings: {claude-work: {events: {Stop: [{hooks: [{type: command, command: echo work}]}]}}}}
@@ -499,8 +503,14 @@ plugins:
 `)
 	show := f.run("profile", "show", "work")
 	show.AssertSuccess(t)
-	show.AssertOutputContains(t, "hooks: 1 selected")
-	show.AssertOutputContains(t, "two/cursor has no source and cannot be left out")
+	show.AssertOutputContains(t, `  custom: 2 selected
+  MCP servers: 1 selected
+    docs
+  Hooks: 1 selected
+    mine
+  Plugins: 1 selected
+    one
+    two/cursor has no source and cannot be left out`)
 	if strings.Contains(show.Stdout+show.Stderr, "one/cursor has no source") {
 		t.Error("warned about selected plugin")
 	}

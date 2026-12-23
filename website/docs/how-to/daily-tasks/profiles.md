@@ -93,18 +93,21 @@ reaches each machine once it has the updated config and runs the same sync.
 `skillshare profile show server` marks each name that came from a base:
 
 ```text
-Extends: base
-Include: [deploy git__release]; exclude: [docs__*]
-deploy
-git__commit (from base)
-git__release
-hooks: 1 selected
-format (from base)
-mcp: 2 selected
-docs-search (from base)
-sentry
-plugins: 1 selected
-review (from base)
+  Profile   server (3 of 4 skills)
+✓ server    3 skills (active)
+  Extends: base
+  Include: [deploy git__release]; exclude: [docs__*]
+  deploy
+  git__commit (from base)
+  git__release
+  claude: 3 selected
+  MCP servers: 2 selected
+    docs-search (from base)
+    sentry
+  Hooks: 1 selected
+    format (from base)
+  Plugins: 1 selected
+    review (from base)
 ```
 
 See [the full rules](/docs/reference/commands/profile#extends) for several bases,

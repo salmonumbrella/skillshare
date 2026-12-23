@@ -88,6 +88,26 @@ Agents and extras are not part of a profile.
 
 `profile show` lists each restricted kind with its count, names, origins and unmatched includes, plus the plugins that cannot be left out, such as `legacy/cursor has no source and cannot be left out`. Unrestricted kinds are not listed.
 
+`skillshare profile show server` shows skill counts by target before the restricted kinds.
+
+```text
+  Profile   server (3 of 4 skills)
+✓ server    3 skills (active)
+  Extends: base
+  Include: [deploy git__release]; exclude: [docs__*]
+  deploy
+  git__commit (from base)
+  git__release
+  claude: 3 selected
+  MCP servers: 2 selected
+    docs-search (from base)
+    sentry
+  Hooks: 1 selected
+    format (from base)
+  Plugins: 1 selected
+    review (from base)
+```
+
 ## Switch options {#switch-options}
 
 | Flag | Meaning |
